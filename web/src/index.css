@@ -1,0 +1,57 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Public Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+  }
+
+  .dark body {
+    letter-spacing: 0.008em;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  button, a, input, select, textarea {
+    outline-color: #1B4D89;
+  }
+
+  .dark button, .dark a, .dark input, .dark select, .dark textarea {
+    outline-color: #5B9BF0;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.archival-grid {
+  background-image:
+    linear-gradient(to right, rgba(17, 24, 32, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 24, 32, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+.dark .archival-grid {
+  background-image:
+    linear-gradient(to right, rgba(230, 237, 243, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(230, 237, 243, 0.05) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

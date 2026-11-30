@@ -87,10 +87,14 @@ for the full, verbatim text that every generated report includes.
   - `tests/` — the black-box test harness.
 - `data/` — the real datasets this tool reads; see `data/SOURCES.md` for
   exactly where each one came from and its license.
-- `web/` — *(planned)* a thin Next.js wrapper on Vercel: a form in, the same
-  engine's real report out, with "what this does not establish" surfaced
-  prominently, not buried. No accounts, no dashboard, no reimplementation of
-  the gate logic in JavaScript — the API routes call this same `engine/`.
+- `web/` — a Vite/React/TypeScript UI (see `web/README.md`). Currently a
+  **UI prototype**: every screen runs against a local sample fixture, clearly
+  labeled as such, to validate the report layout — including a prominent
+  "what this does not establish" panel and a closing "next human decision"
+  callout — before any real data is wired through. Not yet connected to
+  `engine/`; see `web/README.md`'s Next steps for the real-backend wiring
+  plan (a thin API calling this same `engine/`, never a second
+  reimplementation of the gate logic in JavaScript).
 
 ## What's deliberately not built
 
