@@ -7,13 +7,23 @@ Studio), then hand-fixed and folded into this repo.
 ## Status: UI prototype, not yet wired to the real backend
 
 Every screen currently runs against a 24-employer **local sample fixture**
-(`src/data/sampleDataset.ts`) and a TypeScript reimplementation of the gate
-logic (`src/engine/triageEngine.ts`), clearly labeled as a fixture in the UI
+(`src/data/sampleDataset.ts`) and a TypeScript reimplementation of Gates 1–5
+(`src/engine/triageEngine.ts`), clearly labeled as a fixture in the UI
 itself. This exists to validate the report layout and information hierarchy
 before wiring real data through. **It is not a second implementation of the
 real engine** — `../engine/opt_sponsorship_triage.py` remains the single
 source of truth for the actual gate logic; `triageEngine.ts` will be deleted
 once this frontend calls that engine for real (see Next steps).
+
+**Gate 6 is the one exception, and it's already real.** `src/engine/liveAts.ts`
+calls the same public Greenhouse (`boards-api.greenhouse.io`), Lever
+(`api.lever.co`), and Ashby (`api.ashbyhq.com`) endpoints
+`engine/ats/scrapers/*/scraper.py` calls — directly from the browser (all
+three send `Access-Control-Allow-Origin: *`). Matching and US-worksite
+classification still run through `triageEngine.ts`'s own
+`matchKeywordsAgainstTextAndTags` / `classifyWorksiteLocation`, so this is
+real data flowing through the existing gate logic, not a second
+implementation of it.
 
 ## Run locally
 
@@ -47,6 +57,4 @@ npm run dev
 2. Replace `src/engine/triageEngine.ts` and `src/data/sampleDataset.ts` with
    real fetch calls against that API.
 3. Remove the "SAMPLE DATA FIXTURE" banner on the report screen once real
-   data flows through.
-4. Wire `--check-liveness` (Gate 6) as a real, slower request rather than the
-   current `setTimeout` mock in `App.tsx`.
+   data flows through for Gates 1–5 too (Gate 6 is already real — see above).

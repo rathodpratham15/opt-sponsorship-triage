@@ -1,8 +1,6 @@
-import {
-  DEFAULT_AS_OF_DATE,
-  SAMPLE_EMPLOYER_DATASET,
-  SOC_OCCUPATION_CATALOG,
-} from '../data/sampleDataset';
+import { SAMPLE_EMPLOYER_DATASET, SOC_OCCUPATION_CATALOG } from '../data/sampleDataset';
+import { fetchLiveJobBoard } from './liveAts';
+import { getTodayIsoDate } from '../lib/today';
 import type {
   ClassifiedJobPosting,
   ExcludedEmployerEntry,
@@ -150,7 +148,8 @@ export function selectSocPair(keywords: string[]): [SocOccupationContext, SocOcc
  * Gate 5 — Deterministic USCIS OPT / STEM-OPT registration-window calculator.
  */
 export function computeTimelineAssessment(input: TriageInput): TimelineAssessment {
-  const effectiveAsOfStr = input.asOfDate && parseIsoDate(input.asOfDate) ? input.asOfDate : DEFAULT_AS_OF_DATE;
+  const effectiveAsOfStr =
+    input.asOfDate && parseIsoDate(input.asOfDate) ? input.asOfDate : getTodayIsoDate();
   const asOfDate = parseIsoDate(effectiveAsOfStr)!;
   const optStart = parseIsoDate(input.optStartDate)!;
   const stemOptElected = input.stemOptElected === 'yes';
@@ -306,7 +305,7 @@ export function classifyWorksiteLocation(rawLocation: string): {
   };
 }
 
-function matchKeywordsAgainstTextAndTags(
+export function matchKeywordsAgainstTextAndTags(
   userKeywords: string[],
   title: string,
   tags: string[]
@@ -401,47 +400,15 @@ export function runDeterministicTriage(input: TriageInput): TriageReport {
       continue;
     }
 
-    // Gate 6 — Opt-in Live Job Board & US-Worksite Classification
-    const employerLivePostings: ClassifiedJobPosting[] = [];
-    const worksiteSummary = {
-      confirmed_us: 0,
-      ambiguous: 0,
-      non_us: 0,
-      unknown: 0,
-      total: 0,
-    };
-
-    if (normalizedInput.checkLiveJobBoards) {
-      for (const posting of employer.livePostings) {
-        const postingHits = matchKeywordsAgainstTextAndTags(
-          cleanedKeywords,
-          posting.title,
-          posting.tags
-        );
-        if (postingHits.length > 0) {
-          const { classification, rule } = classifyWorksiteLocation(posting.rawLocation);
-          const classified: ClassifiedJobPosting = {
-            ...posting,
-            companyId: employer.id,
-            companyName: employer.name,
-            matchedKeywords: postingHits,
-            worksiteClassification: classification,
-            classificationRule: rule,
-          };
-          employerLivePostings.push(classified);
-          allLivePostings.push(classified);
-          worksiteSummary[classification] += 1;
-          worksiteSummary.total += 1;
-        }
-      }
-    }
-
+    // Gate 6 (opt-in) is a real, live network call — not computable
+    // synchronously. Populated afterward by runLiveGate6Check(), called from
+    // the UI once this base report (and its shortlist) exists.
     shortlist.push({
       employer,
       matchedTitles,
       matchedKeywordSet: Array.from(employerKeywordHits).sort(),
-      livePostings: employerLivePostings,
-      worksiteSummary,
+      livePostings: [],
+      worksiteSummary: { confirmed_us: 0, ambiguous: 0, non_us: 0, unknown: 0, total: 0 },
     });
   }
 
@@ -466,13 +433,6 @@ export function runDeterministicTriage(input: TriageInput): TriageReport {
   const totalShortlisted = shortlist.length;
   const matchRatePct =
     totalShortlisted > 0 ? Number(((lcaMatchedCount / totalShortlisted) * 100).toFixed(1)) : 0;
-
-  const confirmedUsCount = allLivePostings.filter(
-    (p) => p.worksiteClassification === 'confirmed_us'
-  ).length;
-  const ambiguousCount = allLivePostings.filter(
-    (p) => p.worksiteClassification === 'ambiguous'
-  ).length;
 
   const gateAudit: GateAuditStep[] = [
     {
@@ -523,12 +483,12 @@ export function runDeterministicTriage(input: TriageInput): TriageReport {
     {
       gateNumber: 6,
       name: 'Liveness & US-worksite gate',
-      status: normalizedInput.checkLiveJobBoards ? 'passed' : 'skipped',
+      status: 'skipped',
       inputCount: shortlist.length,
-      outputCount: normalizedInput.checkLiveJobBoards ? allLivePostings.length : 0,
+      outputCount: 0,
       excludedCount: 0,
       summary: normalizedInput.checkLiveJobBoards
-        ? `Inspected ${shortlist.length} ATS boards (sample fixture); classified ${allLivePostings.length} matching postings (${confirmedUsCount} confirmed US, ${ambiguousCount} ambiguous).`
+        ? `Live ATS check requested for ${shortlist.length} shortlisted employer(s); results populate once the browser finishes querying each employer's real Greenhouse/Lever/Ashby board.`
         : 'Skipped by user preference (opt-in live ATS network calls disabled).',
     },
   ];
@@ -560,6 +520,100 @@ export function runDeterministicTriage(input: TriageInput): TriageReport {
     gateAudit,
     excludedEmployers,
   };
+}
+
+export interface LiveGate6PerCompanyStatus {
+  employerId: string;
+  employerName: string;
+  ats: string;
+  boardSlug: string;
+  found: boolean;
+  matchedPostingCount: number;
+  error?: string;
+}
+
+export interface LiveGate6Result {
+  shortlist: MatchedEmployerResult[];
+  allLivePostings: ClassifiedJobPosting[];
+  gateAuditStep: GateAuditStep;
+  perCompanyStatus: LiveGate6PerCompanyStatus[];
+}
+
+/**
+ * Gate 6 for real. Calls each shortlisted employer's real, public
+ * Greenhouse/Lever/Ashby job board live, from the browser (see
+ * ../engine/liveAts.ts), then runs the exact same keyword-match and
+ * US-worksite classification logic used everywhere else in this file.
+ */
+export async function runLiveGate6Check(
+  shortlist: MatchedEmployerResult[],
+  keywords: string[]
+): Promise<LiveGate6Result> {
+  const perCompanyStatus: LiveGate6PerCompanyStatus[] = [];
+  const allLivePostings: ClassifiedJobPosting[] = [];
+
+  const updatedShortlist = await Promise.all(
+    shortlist.map(async (entry) => {
+      const { employer } = entry;
+      const result = await fetchLiveJobBoard(employer.ats, employer.boardSlug);
+
+      const worksiteSummary = { confirmed_us: 0, ambiguous: 0, non_us: 0, unknown: 0, total: 0 };
+      const employerLivePostings: ClassifiedJobPosting[] = [];
+
+      for (const posting of result.postings) {
+        const hits = matchKeywordsAgainstTextAndTags(keywords, posting.title, posting.tags);
+        if (hits.length === 0) continue;
+        const { classification, rule } = classifyWorksiteLocation(posting.rawLocation);
+        const classified: ClassifiedJobPosting = {
+          ...posting,
+          companyId: employer.id,
+          companyName: employer.name,
+          matchedKeywords: hits,
+          worksiteClassification: classification,
+          classificationRule: rule,
+        };
+        employerLivePostings.push(classified);
+        allLivePostings.push(classified);
+        worksiteSummary[classification] += 1;
+        worksiteSummary.total += 1;
+      }
+
+      perCompanyStatus.push({
+        employerId: employer.id,
+        employerName: employer.name,
+        ats: employer.ats,
+        boardSlug: employer.boardSlug,
+        found: result.found,
+        matchedPostingCount: employerLivePostings.length,
+        error: result.error,
+      });
+
+      return { ...entry, livePostings: employerLivePostings, worksiteSummary };
+    })
+  );
+
+  allLivePostings.sort(
+    (a, b) => a.companyName.localeCompare(b.companyName) || a.title.localeCompare(b.title)
+  );
+
+  const confirmedUsCount = allLivePostings.filter(
+    (p) => p.worksiteClassification === 'confirmed_us'
+  ).length;
+  const ambiguousCount = allLivePostings.filter((p) => p.worksiteClassification === 'ambiguous').length;
+  const boardsFound = perCompanyStatus.filter((s) => s.found).length;
+  const boardsErrored = perCompanyStatus.filter((s) => s.error).length;
+
+  const gateAuditStep: GateAuditStep = {
+    gateNumber: 6,
+    name: 'Liveness & US-worksite gate',
+    status: 'passed',
+    inputCount: shortlist.length,
+    outputCount: allLivePostings.length,
+    excludedCount: 0,
+    summary: `Queried ${shortlist.length} real public ATS board(s) live from the browser just now (Greenhouse/Lever/Ashby) — ${boardsFound} board(s) found, ${shortlist.length - boardsFound} not found or currently empty${boardsErrored ? `, ${boardsErrored} request error(s)` : ''}. Classified ${allLivePostings.length} matching posting(s) (${confirmedUsCount} confirmed US, ${ambiguousCount} ambiguous).`,
+  };
+
+  return { shortlist: updatedShortlist, allLivePostings, gateAuditStep, perCompanyStatus };
 }
 
 export function buildShortlistCsv(report: TriageReport): string {

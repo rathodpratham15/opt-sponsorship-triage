@@ -126,10 +126,13 @@ export function MethodologyScreen({ onNavigate }: MethodologyScreenProps) {
         </h2>
         <p>
           This web interface is running with a 24-employer local sample fixture representing
-          dev-tooling, platform, and backend-infrastructure companies so the report architecture,
-          table density, and deterministic gate interactions can be evaluated directly. In
-          production, the React frontend submits Gate 1 inputs to the Python rules-engine backend
-          backed by the full datasets attributed below.
+          dev-tooling, platform, and backend-infrastructure companies (Gates 2–5's employer
+          universe) so the report architecture, table density, and deterministic gate interactions
+          can be evaluated directly. Gate 6 is the exception: it queries each shortlisted
+          employer's real, live Greenhouse/Lever/Ashby job board directly from your browser — real
+          network calls, real current postings, not a fixture. In production, the React frontend
+          would also submit Gate 1 inputs to the Python rules-engine backend for Gates 2–5, backed
+          by the full datasets attributed below.
         </p>
       </section>
 
