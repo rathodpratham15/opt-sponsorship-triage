@@ -1021,9 +1021,10 @@ export function ReportScreen({
                 <GateStatusStamp status="skipped" />
               </div>
               <p className="text-xs text-[#4A5563] dark:text-[#9AA7B5] leading-relaxed">
-                Gate 6 is opt-in because polling Greenhouse, Lever, and Ashby endpoints performs
-                real network requests in production. You can execute Gate 6 now against the{' '}
-                {report.shortlist.length} shortlisted employers in the sample fixture.
+                Gate 6 is opt-in because it performs real network requests to each company's own
+                job board. You can execute Gate 6 now — it will query the real, live Greenhouse,
+                Lever, or Ashby board for each of the {report.shortlist.length} shortlisted
+                employers, directly from your browser.
               </p>
             </div>
             <button

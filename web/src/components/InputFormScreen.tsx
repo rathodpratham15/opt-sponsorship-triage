@@ -1,17 +1,14 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { ArrowRight, Plus, RotateCcw, X } from 'lucide-react';
-import {
-  DEFAULT_AS_OF_DATE,
-  SAMPLE_PRESET_INPUT,
-  SUGGESTED_NICHE_KEYWORDS,
-} from '../data/sampleDataset';
+import { SAMPLE_PRESET_INPUT, SUGGESTED_NICHE_KEYWORDS } from '../data/sampleDataset';
 import { computeTimelineAssessment, validateGate1 } from '../engine/triageEngine';
+import { getTodayIsoDate } from '../lib/today';
 import type { Gate1ValidationError, TriageInput } from '../types/triage';
 import { GateStatusStamp } from './StatusStamp';
 
 interface InputFormScreenProps {
   initialInput: TriageInput;
-  onRunTriage: (input: TriageInput) => void;
+  onRunTriage: (input: TriageInput) => void | Promise<void>;
   isRunningGate6: boolean;
 }
 
@@ -183,9 +180,11 @@ export function InputFormScreen({
             Configure deterministic triage run
           </h1>
           <p className="text-sm text-[#4A5563] dark:text-[#9AA7B5] mt-1 max-w-2xl">
-            Gate 1 enforces a hard stop if any required timeline input or at least two niche
-            keywords are omitted. Inputs are evaluated strictly against sample fixture data in this
-            browser prototype.
+            The two sections below are both Gate 1 — the only step that needs input from you. Gate
+            1 enforces a hard stop if any required timeline input or at least two niche keywords
+            are omitted. Gates 2 through 6 then run automatically on submit; there's no separate
+            form step for each of them. Inputs are evaluated strictly against sample fixture data
+            in this browser prototype.
           </p>
         </div>
 
@@ -243,7 +242,7 @@ export function InputFormScreen({
             <div className="border-b border-[#DDE2E7] dark:border-[#26303D] pb-3 flex items-baseline justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold text-[#111820] dark:text-[#E6EDF3]">
-                  01. Work authorization timeline
+                  Step 1 of 2 — Work authorization timeline
                 </h2>
                 <p className="text-xs text-[#4A5563] dark:text-[#9AA7B5] mt-0.5">
                   Consumed by Gate 1 (input completeness) and Gate 5 (remaining annual March H-1B
@@ -251,7 +250,7 @@ export function InputFormScreen({
                 </p>
               </div>
               <span className="font-mono text-[11px] text-[#64707D] dark:text-[#788696] whitespace-nowrap">
-                Gates 1 &amp; 5
+                Feeds Gates 1 &amp; 5
               </span>
             </div>
 
@@ -392,8 +391,8 @@ export function InputFormScreen({
                 />
                 <p className="text-xs text-[#64707D] dark:text-[#788696] leading-snug">
                   Leave blank to evaluate remaining cap windows as of today (
-                  <span className="font-mono">{DEFAULT_AS_OF_DATE}</span>). Useful for testing
-                  future job-search checkpoints.
+                  <span className="font-mono">{getTodayIsoDate()}</span>, your browser's current
+                  date). Set an explicit date here to test future job-search checkpoints instead.
                 </p>
               </div>
             </div>
@@ -405,15 +404,16 @@ export function InputFormScreen({
             <div className="border-b border-[#DDE2E7] dark:border-[#26303D] pb-3 flex items-baseline justify-between gap-4">
               <div>
                 <h2 className="text-base font-semibold text-[#111820] dark:text-[#E6EDF3]">
-                  02. Niche role keywords
+                  Step 2 of 2 — Niche role keywords
                 </h2>
                 <p className="text-xs text-[#4A5563] dark:text-[#9AA7B5] mt-0.5">
-                  Matched literally against each employer’s historically sponsored H-1B titles (Gate
-                  3) and live ATS postings (Gate 6).
+                  Still Gate 1 (minimum-input check) — then matched literally against each
+                  employer’s historically sponsored H-1B titles (Gate 3) and live ATS postings
+                  (Gate 6).
                 </p>
               </div>
-              <span className="font-mono text-[11px] text-[#B42318] dark:text-[#F87171] whitespace-nowrap">
-                Min 2 Required · Gate 1
+              <span className="font-mono text-[11px] text-[#64707D] dark:text-[#788696] whitespace-nowrap">
+                Feeds Gate 1 (min 2 required)
               </span>
             </div>
 
@@ -545,10 +545,12 @@ export function InputFormScreen({
                     Also check live job boards right now (slower, real network calls)
                   </span>
                   <span className="block text-xs text-[#4A5563] dark:text-[#9AA7B5] leading-relaxed">
-                    Enables Gate 6. Queries each shortlisted employer’s public Greenhouse, Lever, or
-                    Ashby board for open postings matching your keywords and deterministically
-                    classifies each location string as Confirmed US, Ambiguous, Non-US, or Unknown.
-                    In this browser prototype, Gate 6 executes against sample ATS fixtures.
+                    Enables Gate 6. Queries each shortlisted employer’s real, public Greenhouse,
+                    Lever, or Ashby board — live, from your browser, right now — for open postings
+                    matching your keywords, and deterministically classifies each location string as
+                    Confirmed US, Ambiguous, Non-US, or Unknown. (The 24-employer shortlist universe
+                    itself is still a sample fixture in this browser prototype — only each shortlisted
+                    employer's live postings are real.)
                   </span>
                 </div>
               </label>
@@ -569,9 +571,7 @@ export function InputFormScreen({
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1B4D89] hover:bg-[#153E6F] dark:bg-[#2563B0] dark:hover:bg-[#2E74CC] disabled:opacity-60 rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <span>
-                {isRunningGate6
-                  ? 'Polling ATS boards (sample fixture)...'
-                  : 'Execute Six-Gate Triage'}
+                {isRunningGate6 ? 'Polling live ATS boards...' : 'Execute Six-Gate Triage'}
               </span>
               <ArrowRight className="w-4 h-4" />
             </button>

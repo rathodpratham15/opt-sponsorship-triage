@@ -5,7 +5,7 @@ import { LandingScreen } from './components/LandingScreen';
 import { MethodologyScreen } from './components/MethodologyScreen';
 import { ReportScreen } from './components/ReportScreen';
 import { SAMPLE_PRESET_INPUT } from './data/sampleDataset';
-import { runDeterministicTriage } from './engine/triageEngine';
+import { runDeterministicTriage, runLiveGate6Check, type LiveGate6Result } from './engine/triageEngine';
 import type { AppScreen, TriageInput, TriageReport } from './types/triage';
 
 export default function App() {
@@ -13,6 +13,9 @@ export default function App() {
   const [triageInput, setTriageInput] = useState<TriageInput>(SAMPLE_PRESET_INPUT);
   const [hasCustomRun, setHasCustomRun] = useState(false);
   const [isRunningGate6, setIsRunningGate6] = useState(false);
+  const [liveGate6, setLiveGate6] = useState<{ runId: string; result: LiveGate6Result } | null>(
+    null
+  );
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -34,37 +37,56 @@ export default function App() {
   }, [isDark]);
 
   // Deterministic report computed directly from current validated inputs
-  const report: TriageReport = useMemo(() => runDeterministicTriage(triageInput), [triageInput]);
+  // (Gate 6 excluded — it's a real network call, not synchronous)
+  const baseReport: TriageReport = useMemo(() => runDeterministicTriage(triageInput), [triageInput]);
+
+  // Overlay real Gate 6 results onto the base report once the live ATS
+  // fetch for this exact run has completed.
+  const report: TriageReport = useMemo(() => {
+    if (!liveGate6 || liveGate6.runId !== baseReport.runId) return baseReport;
+    const { result } = liveGate6;
+    return {
+      ...baseReport,
+      shortlist: result.shortlist,
+      allLivePostings: result.allLivePostings,
+      gateAudit: baseReport.gateAudit.map((step) =>
+        step.gateNumber === 6 ? result.gateAuditStep : step
+      ),
+    };
+  }, [baseReport, liveGate6]);
 
   const handleNavigate = (nextScreen: AppScreen) => {
     setScreen(nextScreen);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleRunTriage = (submittedInput: TriageInput) => {
-    if (submittedInput.checkLiveJobBoards) {
-      setIsRunningGate6(true);
-      window.setTimeout(() => {
-        setTriageInput(submittedInput);
-        setHasCustomRun(true);
-        setIsRunningGate6(false);
-        setScreen('report');
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }, 450);
-    } else {
-      setTriageInput(submittedInput);
-      setHasCustomRun(true);
-      setScreen('report');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+  const runLiveGate6ForInput = async (submittedInput: TriageInput) => {
+    const base = runDeterministicTriage(submittedInput);
+    setIsRunningGate6(true);
+    try {
+      const result = await runLiveGate6Check(base.shortlist, base.inputs.nicheKeywords);
+      setLiveGate6({ runId: base.runId, result });
+    } finally {
+      setIsRunningGate6(false);
     }
   };
 
-  const handleRunGate6Now = () => {
-    setIsRunningGate6(true);
-    window.setTimeout(() => {
-      setTriageInput((prev) => ({ ...prev, checkLiveJobBoards: true }));
-      setIsRunningGate6(false);
-    }, 450);
+  const handleRunTriage = async (submittedInput: TriageInput) => {
+    setTriageInput(submittedInput);
+    setHasCustomRun(true);
+    if (submittedInput.checkLiveJobBoards) {
+      await runLiveGate6ForInput(submittedInput);
+    } else {
+      setLiveGate6(null);
+    }
+    setScreen('report');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleRunGate6Now = async () => {
+    const nextInput = { ...triageInput, checkLiveJobBoards: true };
+    setTriageInput(nextInput);
+    await runLiveGate6ForInput(nextInput);
   };
 
   return (

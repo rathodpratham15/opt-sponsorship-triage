@@ -1,12 +1,10 @@
 import type { EmployerRecord, SocOccupationContext, TriageInput } from '../types/triage';
 
-export const DEFAULT_AS_OF_DATE = '2026-11-30';
-
 export const SAMPLE_PRESET_INPUT: TriageInput = {
   programEndDate: '2026-12-18',
   optStartDate: '2027-02-01',
   stemOptElected: 'yes',
-  asOfDate: '2026-11-30',
+  asOfDate: '', // blank = evaluated as of the real, live "today" when the run executes
   nicheKeywords: ['kubernetes', 'distributed systems', 'observability', 'rust'],
   checkLiveJobBoards: true,
 };
