@@ -1,21 +1,41 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Header } from './components/Header';
 import { InputFormScreen } from './components/InputFormScreen';
 import { LandingScreen } from './components/LandingScreen';
 import { MethodologyScreen } from './components/MethodologyScreen';
 import { ReportScreen } from './components/ReportScreen';
+import { runLivenessCheck, submitTriage } from './engine/apiClient';
 import { SAMPLE_PRESET_INPUT } from './data/sampleDataset';
-import { runDeterministicTriage, runLiveGate6Check, type LiveGate6Result } from './engine/triageEngine';
-import type { AppScreen, TriageInput, TriageReport } from './types/triage';
+import type { AppScreen, LivenessResult, TriageInput, TriageReport } from './types/triage';
+
+const PATH_TO_SCREEN: Record<string, AppScreen> = {
+  '/': 'overview',
+  '/input-form': 'form',
+  '/report': 'report',
+  '/methodology': 'methodology',
+};
+
+const SCREEN_TO_PATH: Record<AppScreen, string> = {
+  overview: '/',
+  form: '/input-form',
+  report: '/report',
+  methodology: '/methodology',
+};
+
+function screenFromPath(pathname: string): AppScreen {
+  return PATH_TO_SCREEN[pathname] ?? 'overview';
+}
 
 export default function App() {
-  const [screen, setScreen] = useState<AppScreen>('overview');
-  const [triageInput, setTriageInput] = useState<TriageInput>(SAMPLE_PRESET_INPUT);
-  const [hasCustomRun, setHasCustomRun] = useState(false);
-  const [isRunningGate6, setIsRunningGate6] = useState(false);
-  const [liveGate6, setLiveGate6] = useState<{ runId: string; result: LiveGate6Result } | null>(
-    null
+  const [screen, setScreen] = useState<AppScreen>(() =>
+    typeof window === 'undefined' ? 'overview' : screenFromPath(window.location.pathname)
   );
+  const [triageInput, setTriageInput] = useState<TriageInput>(SAMPLE_PRESET_INPUT);
+  const [report, setReport] = useState<TriageReport | null>(null);
+  const [liveness, setLiveness] = useState<LivenessResult[] | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRunningGate6, setIsRunningGate6] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -36,36 +56,32 @@ export default function App() {
     }
   }, [isDark]);
 
-  // Deterministic report computed directly from current validated inputs
-  // (Gate 6 excluded — it's a real network call, not synchronous)
-  const baseReport: TriageReport = useMemo(() => runDeterministicTriage(triageInput), [triageInput]);
-
-  // Overlay real Gate 6 results onto the base report once the live ATS
-  // fetch for this exact run has completed.
-  const report: TriageReport = useMemo(() => {
-    if (!liveGate6 || liveGate6.runId !== baseReport.runId) return baseReport;
-    const { result } = liveGate6;
-    return {
-      ...baseReport,
-      shortlist: result.shortlist,
-      allLivePostings: result.allLivePostings,
-      gateAudit: baseReport.gateAudit.map((step) =>
-        step.gateNumber === 6 ? result.gateAuditStep : step
-      ),
-    };
-  }, [baseReport, liveGate6]);
+  useEffect(() => {
+    const onPopState = () => setScreen(screenFromPath(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const handleNavigate = (nextScreen: AppScreen) => {
+    const path = SCREEN_TO_PATH[nextScreen];
+    if (window.location.pathname !== path) {
+      window.history.pushState(null, '', path);
+    }
     setScreen(nextScreen);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const runLiveGate6ForInput = async (submittedInput: TriageInput) => {
-    const base = runDeterministicTriage(submittedInput);
+  const runGate6 = async (companyNames: string[], keywords: string[]) => {
+    if (companyNames.length === 0) {
+      setLiveness([]);
+      return;
+    }
     setIsRunningGate6(true);
     try {
-      const result = await runLiveGate6Check(base.shortlist, base.inputs.nicheKeywords);
-      setLiveGate6({ runId: base.runId, result });
+      const results = await runLivenessCheck(companyNames, keywords);
+      setLiveness(results);
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gate 6 liveness check failed.');
     } finally {
       setIsRunningGate6(false);
     }
@@ -73,20 +89,28 @@ export default function App() {
 
   const handleRunTriage = async (submittedInput: TriageInput) => {
     setTriageInput(submittedInput);
-    setHasCustomRun(true);
-    if (submittedInput.checkLiveJobBoards) {
-      await runLiveGate6ForInput(submittedInput);
-    } else {
-      setLiveGate6(null);
+    setIsSubmitting(true);
+    setSubmitError(null);
+    setLiveness(null);
+    try {
+      const json = await submitTriage(submittedInput);
+      setReport({ json, inputs: submittedInput });
+      handleNavigate('report');
+      if (submittedInput.checkLiveJobBoards) {
+        await runGate6(json.table1.map((r) => r.company_name), json.niche_keywords);
+      }
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'The triage run failed unexpectedly.');
+    } finally {
+      setIsSubmitting(false);
     }
-    setScreen('report');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleRunGate6Now = async () => {
+    if (!report) return;
     const nextInput = { ...triageInput, checkLiveJobBoards: true };
     setTriageInput(nextInput);
-    await runLiveGate6ForInput(nextInput);
+    await runGate6(report.json.table1.map((r) => r.company_name), report.json.niche_keywords);
   };
 
   return (
@@ -94,7 +118,7 @@ export default function App() {
       <Header
         currentScreen={screen}
         onNavigate={handleNavigate}
-        hasCustomRun={hasCustomRun}
+        hasReport={report !== null}
         isDark={isDark}
         onToggleTheme={() => setIsDark((prev) => !prev)}
       />
@@ -106,13 +130,15 @@ export default function App() {
           <InputFormScreen
             initialInput={triageInput}
             onRunTriage={handleRunTriage}
-            isRunningGate6={isRunningGate6}
+            isSubmitting={isSubmitting}
+            submitError={submitError}
           />
         )}
 
         {screen === 'report' && (
           <ReportScreen
             report={report}
+            liveness={liveness}
             onEditInputs={() => handleNavigate('form')}
             onRunGate6Now={handleRunGate6Now}
             isRunningGate6={isRunningGate6}

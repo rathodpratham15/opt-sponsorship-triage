@@ -2,59 +2,72 @@
 
 A thin, data-dense UI for the real six-gate engine in `../engine/`. Vite +
 React + TypeScript + Tailwind. Drafted as a UI/UX prototype (Google AI
-Studio), then hand-fixed and folded into this repo.
+Studio), then hand-fixed and wired to the real backend below.
 
-## Status: UI prototype, not yet wired to the real backend
+## Status: wired to the real Python engine, no client-side fixture
 
-Every screen currently runs against a 24-employer **local sample fixture**
-(`src/data/sampleDataset.ts`) and a TypeScript reimplementation of Gates 1–5
-(`src/engine/triageEngine.ts`), clearly labeled as a fixture in the UI
-itself. This exists to validate the report layout and information hierarchy
-before wiring real data through. **It is not a second implementation of the
-real engine** — `../engine/opt_sponsorship_triage.py` remains the single
-source of truth for the actual gate logic; `triageEngine.ts` will be deleted
-once this frontend calls that engine for real (see Next steps).
+Every gate's actual logic lives in `../engine/` and is never reimplemented
+in TypeScript. The frontend calls two real Vercel Python Serverless
+Functions:
 
-**Gate 6 is the one exception, and it's already real.** `src/engine/liveAts.ts`
-calls the same public Greenhouse (`boards-api.greenhouse.io`), Lever
-(`api.lever.co`), and Ashby (`api.ashbyhq.com`) endpoints
-`engine/ats/scrapers/*/scraper.py` calls — directly from the browser (all
-three send `Access-Control-Allow-Origin: *`). Matching and US-worksite
-classification still run through `triageEngine.ts`'s own
-`matchKeywordsAgainstTextAndTags` / `classifyWorksiteLocation`, so this is
-real data flowing through the existing gate logic, not a second
-implementation of it.
+- **`api/triage.py`** — `POST /api/triage`. Validates the Gate 1 inputs,
+  then calls `../engine/opt_sponsorship_triage.py`'s real `run_pipeline()`
+  (Gates 2–5) against the real ~30,369-company sponsorship dataset,
+  real BLS/O*NET SOC data, and the real DOL/ETA FY2025 LCA cross-reference.
+- **`api/liveness.py`** — `POST /api/liveness`. Gate 6 only: calls the same
+  engine's real `run_liveness_gate()`, which detects each company's real ATS
+  platform and queries its real, live job board. Kept separate from
+  `/api/triage` because it makes real, potentially slow network calls per
+  company.
+
+`src/engine/triageEngine.ts` only keeps Gate 1 client-side validation and an
+instant, faithfully-ported preview of the Gate 5 timeline math for the input
+form (re-verified by the server on submit) — it has no gate logic of its
+own for Gates 2, 3, 4, or 6. `src/engine/apiClient.ts` is the thin HTTP
+client that calls the two endpoints above.
 
 ## Run locally
 
+Two things need to run at once: the real API (as two local dev servers,
+since there's no Vercel CLI dev loop wired up in this environment) and Vite.
+
 ```bash
+# Terminal 1 — real API, Gates 1–6, on ports 8787 (triage) and 8788 (liveness)
+python3 web/scripts/dev_api_server.py
+
+# Terminal 2 — frontend (proxies /api/* to the servers above, see vite.config.ts)
 cd web
 npm install
 npm run dev
 ```
 
-## Screens
+On Vercel itself, `web/api/*.py` deploy as real Python Serverless Functions
+directly — `dev_api_server.py` is local-only tooling, not part of the
+deployed app.
 
-- **Landing** (`src/components/LandingScreen.tsx`) — what the tool is, the
-  six gates explained plainly.
-- **Input form** (`src/components/InputFormScreen.tsx`) — Gate 1 fields,
-  with validation messaging that explains the gate logic inline rather than
-  hiding it in a tooltip.
-- **Report** (`src/components/ReportScreen.tsx`) — the core screen: executive
-  summary, timeline/SOC context, Table 1 (verified sponsors), Table 2 (Gate 6
-  live postings), the gate audit/exclusions ledger, a prominent **"What this
-  report does not establish"** panel, and a closing "Next human decision"
-  callout. This honesty section is deliberately not a footnote or an
-  accordion — see the main repo's design notes for why.
-- **Methodology** (`src/components/MethodologyScreen.tsx`) — real data-source
-  attribution and the Gate 6 worksite-classification rules.
+## Screens & routes
 
-## Next steps (wiring to the real engine)
+Each screen has a real URL (`src/App.tsx` derives the screen from
+`window.location.pathname` and uses `history.pushState`/`popstate` — no
+router dependency needed for four screens):
 
-1. Stand up a thin API (FastAPI or a Vercel serverless function) that calls
-   `../engine/opt_sponsorship_triage.py`'s `run()`/report-builder functions
-   directly — never reimplement gate logic in TypeScript.
-2. Replace `src/engine/triageEngine.ts` and `src/data/sampleDataset.ts` with
-   real fetch calls against that API.
-3. Remove the "SAMPLE DATA FIXTURE" banner on the report screen once real
-   data flows through for Gates 1–5 too (Gate 6 is already real — see above).
+- **`/`** — Landing (`src/components/LandingScreen.tsx`) — what the tool is,
+  the six gates explained plainly.
+- **`/input-form`** — Input form (`src/components/InputFormScreen.tsx`) —
+  Gate 1 fields, with validation messaging that explains the gate logic
+  inline rather than hiding it in a tooltip.
+- **`/report`** — Report (`src/components/ReportScreen.tsx`) — the core
+  screen: executive summary, timeline/SOC context, Table 1 (verified
+  sponsors), Table 2 (niche-matched, no sponsorship history), the funding
+  data-quality flag, Gate 6 live postings, the gate audit, a prominent
+  **"What this report does not establish"** panel, and a closing "Next
+  human decision" callout.
+- **`/methodology`** — Methodology (`src/components/MethodologyScreen.tsx`)
+  — real data-source attribution and the Gate 6 worksite-classification
+  rules.
+
+## Deploying
+
+`web/vercel.json` sets `maxDuration` for both functions and an SPA rewrite
+so direct navigation to `/input-form`, `/report`, or `/methodology` doesn't
+404 on a static host. Set the Vercel project's Root Directory to `web/`.

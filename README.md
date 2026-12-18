@@ -87,14 +87,11 @@ for the full, verbatim text that every generated report includes.
   - `tests/` — the black-box test harness.
 - `data/` — the real datasets this tool reads; see `data/SOURCES.md` for
   exactly where each one came from and its license.
-- `web/` — a Vite/React/TypeScript UI (see `web/README.md`). Currently a
-  **UI prototype**: every screen runs against a local sample fixture, clearly
-  labeled as such, to validate the report layout — including a prominent
-  "what this does not establish" panel and a closing "next human decision"
-  callout — before any real data is wired through. Not yet connected to
-  `engine/`; see `web/README.md`'s Next steps for the real-backend wiring
-  plan (a thin API calling this same `engine/`, never a second
-  reimplementation of the gate logic in JavaScript).
+- `web/` — a Vite/React/TypeScript UI (see `web/README.md`), wired to the
+  real `engine/` through two Python API endpoints (`/api/triage` for Gates
+  1-5, `/api/liveness` for Gate 6) — no sample fixture, no gate logic
+  reimplemented in JavaScript. Includes a "what this does not establish"
+  panel and a closing "next human decision" callout on every report.
 
 ## What's deliberately not built
 

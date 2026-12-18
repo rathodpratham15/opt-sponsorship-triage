@@ -8,39 +8,39 @@ interface MethodologyScreenProps {
 const DATA_SOURCES = [
   {
     id: '01',
-    title: 'USCIS H-1B Employer Data Hub & Volunteer SEC+DOL Sponsorship Index',
+    title: '80 Days to Stay — Mapped Student Employment Targets',
     usedBy: 'Gate 2 (Sponsorship Evidence) & Gate 3 (Historical Title Match)',
     publisher:
-      'U.S. Citizenship and Immigration Services (USCIS) + SEC EDGAR Registrant Index + Open F-1/OPT Volunteer Sponsorship Registry',
-    scope: 'FY2022–FY2025 initial and continuing H-1B petition approvals and job-title corpora',
+      '80 Days to Stay, a volunteer initiative led by Nik Bear Brown (Humanitarians AI, a 501(c)(3)), which cross-references SEC Form D funding filings against DOL/H-1B sponsorship records and USCIS approval/denial data',
+    scope: '~30,369 companies, cumulative (not per-year) H-1B approval/denial counts and historically sponsored job titles',
     description:
-      'Gate 2 relies on adjudicated USCIS H-1B approval counts rather than raw LCA filings alone (since certified LCAs can exceed petitioned workers). Employer records are reconciled against SEC EDGAR legal-entity / CIK parent mappings and a volunteer-maintained open sponsorship index contributed by international engineering students to preserve DBA-to-legal-entity links and historically sponsored engineering job titles.',
+      'Gate 2 drops any company with 0 cumulative recorded H-1B approvals. Gate 3 matches your explicit keywords against each remaining company\'s historically sponsored job-title list. Reused here unmodified (third-party data, MIT-licensed) — see data/SOURCES.md for the exact project page and license.',
     limitations:
-      'USCIS Employer Data Hub reports employer names verbatim from Form I-129 and omits job titles; historical title matching in Gate 3 cross-joins employer records with public OFLC filing titles. Recently founded startups (<18 months) or acquired subsidiaries may appear with zero recorded approvals even if they intend to sponsor.',
+      'This dataset\'s own "Total Approvals"/"Total Denials"/"Approval_Rate" fields are cumulative totals, not broken out by fiscal year — this report never displays a per-year approval breakdown because the underlying data does not have one. Recently founded startups or acquired subsidiaries may show 0 recorded approvals even if they intend to sponsor.',
   },
   {
     id: '02',
-    title: 'BLS Occupational Employment and Wage Statistics (OEWS) & O*NET 29.x Database',
+    title: 'BLS Occupational Employment and Wage Statistics (OEWS) & O*NET Database',
     usedBy: 'Gate 4 (SOC & Cognitive-Pivot Context)',
     publisher:
-      'U.S. Bureau of Labor Statistics (BLS) & U.S. Department of Labor Employment and Training Administration (O*NET Resource Center)',
-    scope: 'May 2024/2025 national OEWS wage percentiles (50th, 75th, 90th) & 8-digit O*NET-SOC taxonomy',
+      'U.S. Bureau of Labor Statistics (BLS) OEWS national estimates & U.S. Department of Labor O*NET Resource Center — both U.S. federal government works, not subject to copyright',
+    scope: 'National OEWS annual median wage & 8-digit O*NET-SOC taxonomy, reduced to a compact per-code extract',
     description:
-      'Runs once per triage execution to map the student’s niche keywords to two relevant 8-digit O*NET SOC codes (for example, 15-1252.00 Software Developers paired with 15-1299.08 Computer Systems Engineers/Architects). Displays national wage benchmarks, O*NET Job Zone preparation levels, and cognitive-pivot context explaining how infrastructure and platform titles map across prevailing-wage classifications.',
+      'Runs once per triage execution to report two fixed 8-digit O*NET SOC codes (15-1252.00 Software Developers, 15-1299.08 Computer Systems Engineers/Architects) alongside each code\'s real BLS OEWS national annual median wage and a derived cognitive_pivot_score (an average of selected O*NET reasoning/judgment/systems-ability skill levels).',
     limitations:
-      'Displayed wages are national BLS OEWS percentiles for baseline orientation. Actual H-1B prevailing wages are determined per Metropolitan Statistical Area (MSA) and OFLC Wage Level (I–IV) at filing time.',
+      'The reported wage is a national annual median only — actual H-1B prevailing wages are determined per Metropolitan Statistical Area (MSA) and OFLC Wage Level (I–IV) at filing time, which this report does not compute.',
   },
   {
     id: '03',
     title: 'U.S. Department of Labor (DOL/ETA OFLC) LCA Disclosure Data — FY2025',
     usedBy: 'Per-Company Cross-Reference Annotation (Never a Filter)',
     publisher:
-      'U.S. Department of Labor, Employment and Training Administration, Office of Foreign Labor Certification (Form ETA-9035 / 9035E)',
-    scope: 'FY2025 Q1–Q4 certified H-1B Labor Condition Applications',
+      'U.S. Department of Labor, Employment and Training Administration, Office of Foreign Labor Certification — primary-source LCA disclosure data for FY2025 (Oct 2024–Sep 2025), a U.S. federal government work',
+    scope: '118,580 real LCA case records, reduced to one row per distinct normalized employer name (real filing counts, case-status breakdown, top SOC code, top worksite states — no wage field)',
     description:
-      'Attached as a supplementary annotation on every shortlisted employer in Table 1 showing matched legal entity name, FY2025 certified LCA volume, median offered wage, prevailing wage level distribution, and primary filing states.',
+      'Attached as a supplementary annotation on every Table 1 employer showing real FY2025 filing counts (total/certified/denied/withdrawn), top SOC code, and top worksite states, when a name match exists. The join uses exact normalized-employer-name matching only — there is no shared ID (EIN/DUNS) between this file and the sponsorship dataset.',
     limitations:
-      'Entity-name normalization between common brand names and legal corporate names (e.g., "Raintank Inc." for Grafana Labs, "Catamorphic Co." for LaunchDarkly, or recent Delaware incorporations and DBA transitions) produces an imperfect automatic match rate (typically 70%–85%). Because of this known limitation, DOL/ETA LCA data is strictly an annotation—unmatched companies are never excluded, and the exact match rate is printed beneath Table 1 on every run.',
+      'This is a real but lossy name-based join: as audited in data/dol_lca_fy2025-audit.md, it matches 3.6% of all ~30,369 companies and 35.4% of the 1,552 companies with recorded sponsorship history. Because of this known limitation, DOL/ETA LCA data is strictly an annotation — unmatched employers are never excluded from Table 1, and the exact match rate is printed beneath Table 1 on every run. An unmatched employer is never proven to have filed zero LCAs; it may simply not have matched by name.',
   },
   {
     id: '04',
@@ -60,19 +60,19 @@ const DATA_SOURCES = [
     publisher: 'Greenhouse Boards API, Lever Postings API, and Ashby Public Job Board API',
     scope: 'Live open requisitions and verbatim location strings for shortlisted employers',
     description:
-      'When explicitly enabled by the user, the Python backend polls public, read-only JSON feeds for each shortlisted employer, filters open postings against the student’s Gate 1 keywords, and passes each posting’s verbatim location text through a deterministic US-worksite classifier.',
+      'When explicitly enabled by the user, the server (/api/liveness) detects each Table 1 employer\'s real ATS platform (a documented, imperfect name-guess-then-verify heuristic), queries its real live job board, filters open postings against the student\'s Gate 1 keywords, and passes each posting\'s verbatim location text through a deterministic US-worksite classifier. This always runs server-side, on real data — there is no fixture or client-side mock for Gate 6.',
     limitations:
-      'Employers that self-host custom career sites or throttle unauthenticated polling may return incomplete live counts. Worksite classification parses only the published location string and cannot infer unpublished visa sponsorship restrictions inside free-text job descriptions.',
+      'Employers that self-host custom career sites, use an unsupported ATS (e.g. most Workday tenants, SmartRecruiters), or throttle unauthenticated polling will show as "not found" — this is a gap in this check\'s own platform coverage, never proof the company isn\'t hiring. Worksite classification parses only the published location string and cannot infer unpublished visa sponsorship restrictions inside free-text job descriptions.',
   },
 ];
 
 const WORKSITE_RULES: Array<{
-  classification: 'confirmed_us' | 'ambiguous' | 'non_us' | 'unknown';
+  classification: 'us' | 'ambiguous' | 'non_us' | 'unknown';
   rule: string;
   examples: string;
 }> = [
   {
-    classification: 'confirmed_us',
+    classification: 'us',
     rule: 'Matches an explicit two-letter US postal state code (with city delimiter) or explicit United States remote designation ("Remote — United States", "US Remote").',
     examples: '"San Francisco, CA (Hybrid)", "Austin, TX", "Remote — United States"',
   },
@@ -119,20 +119,20 @@ export function MethodologyScreen({ onNavigate }: MethodologyScreenProps) {
         </p>
       </header>
 
-      {/* Sample Prototype Boundary */}
+      {/* Architecture note */}
       <section className="bg-[#F1F3F5]/80 dark:bg-[#131920] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm p-5 text-sm text-[#4A5563] dark:text-[#9AA7B5] leading-relaxed space-y-1.5">
         <h2 className="text-sm font-semibold text-[#111820] dark:text-[#E6EDF3]">
-          Current frontend state: Sample fixture dataset
+          Architecture: real backend, no client-side fixture
         </h2>
         <p>
-          This web interface is running with a 24-employer local sample fixture representing
-          dev-tooling, platform, and backend-infrastructure companies (Gates 2–5's employer
-          universe) so the report architecture, table density, and deterministic gate interactions
-          can be evaluated directly. Gate 6 is the exception: it queries each shortlisted
-          employer's real, live Greenhouse/Lever/Ashby job board directly from your browser — real
-          network calls, real current postings, not a fixture. In production, the React frontend
-          would also submit Gate 1 inputs to the Python rules-engine backend for Gates 2–5, backed
-          by the full datasets attributed below.
+          This React frontend never reimplements gate logic in JavaScript. Submitting the input
+          form calls the real Python engine (<span className="font-mono">engine/opt_sponsorship_triage.py</span>,{' '}
+          <span className="font-mono">engine/opt_stem_timeline.py</span>) via{' '}
+          <span className="font-mono">/api/triage</span> (Gates 1–5, against the full datasets
+          attributed below), and the Gate 6 button calls the same engine's real liveness check via{' '}
+          <span className="font-mono">/api/liveness</span>. The only client-side logic is Gate 1's
+          input validation and an instant, faithfully-ported preview of the Gate 5 timeline math —
+          both are re-verified by the server on submit.
         </p>
       </section>
 
