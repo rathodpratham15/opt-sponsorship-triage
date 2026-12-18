@@ -5,7 +5,7 @@ import type { AppScreen } from '../types/triage';
 interface HeaderProps {
   currentScreen: AppScreen;
   onNavigate: (screen: AppScreen) => void;
-  hasCustomRun: boolean;
+  hasReport: boolean;
   isDark: boolean;
   onToggleTheme: () => void;
 }
@@ -13,7 +13,7 @@ interface HeaderProps {
 export function Header({
   currentScreen,
   onNavigate,
-  hasCustomRun,
+  hasReport,
   isDark,
   onToggleTheme,
 }: HeaderProps) {
@@ -22,7 +22,7 @@ export function Header({
   const navItems: Array<{ id: AppScreen; label: string }> = [
     { id: 'overview', label: 'Overview' },
     { id: 'form', label: 'Input Form' },
-    { id: 'report', label: hasCustomRun ? 'Triage Report' : 'Sample Report' },
+    { id: 'report', label: hasReport ? 'Triage Report' : 'Report' },
     { id: 'methodology', label: 'Methodology' },
   ];
 

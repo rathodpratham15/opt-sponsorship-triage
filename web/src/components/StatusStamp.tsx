@@ -2,8 +2,8 @@ import type { TimelineRiskTier, WorksiteClassification } from '../types/triage';
 
 export function WorksiteStamp({ classification }: { classification: WorksiteClassification }) {
   const styles: Record<WorksiteClassification, { label: string; className: string }> = {
-    confirmed_us: {
-      label: 'Confirmed US',
+    us: {
+      label: 'US',
       className:
         'bg-[#146C43]/10 text-[#146C43] border-[#146C43]/30 dark:bg-[#4ADE80]/10 dark:text-[#4ADE80] dark:border-[#4ADE80]/30',
     },
@@ -34,28 +34,30 @@ export function WorksiteStamp({ classification }: { classification: WorksiteClas
   );
 }
 
-export function RiskTierStamp({
-  tier,
-  label,
-}: {
-  tier: TimelineRiskTier;
-  label: string;
-}) {
-  const styles: Record<TimelineRiskTier, string> = {
-    standard:
-      'bg-[#146C43]/10 text-[#146C43] border-[#146C43]/30 dark:bg-[#4ADE80]/10 dark:text-[#4ADE80] dark:border-[#4ADE80]/30',
-    elevated:
-      'bg-[#9A5B13]/10 text-[#9A5B13] border-[#9A5B13]/30 dark:bg-[#FBBF24]/10 dark:text-[#FBBF24] dark:border-[#FBBF24]/30',
-    high: 'bg-[#B42318]/10 text-[#B42318] border-[#B42318]/30 dark:bg-[#F87171]/10 dark:text-[#F87171] dark:border-[#F87171]/30',
-    critical:
-      'bg-[#B42318]/15 text-[#B42318] border-[#B42318]/40 dark:bg-[#F87171]/15 dark:text-[#F87171] dark:border-[#F87171]/40',
+export function RiskTierStamp({ tier }: { tier: TimelineRiskTier }) {
+  const spec: Record<TimelineRiskTier, { label: string; className: string }> = {
+    safe: {
+      label: 'Safe (2+ windows)',
+      className:
+        'bg-[#146C43]/10 text-[#146C43] border-[#146C43]/30 dark:bg-[#4ADE80]/10 dark:text-[#4ADE80] dark:border-[#4ADE80]/30',
+    },
+    compressed: {
+      label: 'Compressed (1 window)',
+      className:
+        'bg-[#9A5B13]/10 text-[#9A5B13] border-[#9A5B13]/30 dark:bg-[#FBBF24]/10 dark:text-[#FBBF24] dark:border-[#FBBF24]/30',
+    },
+    'cap-subject-mismatch': {
+      label: 'Cap-subject mismatch (0 windows)',
+      className:
+        'bg-[#B42318]/15 text-[#B42318] border-[#B42318]/40 dark:bg-[#F87171]/15 dark:text-[#F87171] dark:border-[#F87171]/40',
+    },
   };
 
   return (
     <span
-      className={`inline-flex items-center px-2 py-0.5 text-xs font-mono font-semibold border rounded-sm whitespace-nowrap shrink-0 ${styles[tier]}`}
+      className={`inline-flex items-center px-2 py-0.5 text-xs font-mono font-semibold border rounded-sm whitespace-nowrap shrink-0 ${spec[tier].className}`}
     >
-      {label}
+      {spec[tier].label}
     </span>
   );
 }

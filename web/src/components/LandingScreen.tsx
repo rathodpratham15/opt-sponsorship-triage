@@ -40,7 +40,7 @@ const PIPELINE_GATES = [
     gate: 'Gate 6',
     name: 'Liveness & US-worksite gate',
     behavior: 'Opt-in network check',
-    rule: 'Optionally queries live Greenhouse, Lever, and Ashby job boards for matching open postings and classifies each worksite as Confirmed US, Ambiguous, Non-US, or Unknown.',
+    rule: 'Optionally queries live Greenhouse, Lever, and Ashby job boards for matching open postings and classifies each worksite as US, Ambiguous, Non-US, or Unknown.',
   },
   {
     gate: 'Annotation',
@@ -117,7 +117,7 @@ export function LandingScreen({ onNavigate }: LandingScreenProps) {
               onClick={() => onNavigate('report')}
               className="text-sm font-medium text-[#1B4D89] dark:text-[#5B9BF0] hover:underline underline-offset-4 whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Inspect sample triage report
+              Inspect report screen
             </button>
 
             <button
@@ -186,19 +186,21 @@ export function LandingScreen({ onNavigate }: LandingScreenProps) {
         </div>
       </section>
 
-      {/* Honest Scope & Sample Fixture Notice */}
+      {/* Honest Scope Notice */}
       <section className="bg-[#F1F3F5]/70 dark:bg-[#131920] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm px-5 py-4 text-xs sm:text-[13px] text-[#4A5563] dark:text-[#9AA7B5] leading-relaxed flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <p className="max-w-4xl">
           <strong className="font-semibold text-[#111820] dark:text-[#E6EDF3]">
-            Frontend prototype with labeled sample data:
+            Real backend, real data:
           </strong>{' '}
-          This interface executes the complete six-gate deterministic ruleset in-browser against a
-          24-employer sample fixture (dev-tooling, platform, and infrastructure companies) with
-          realistic H-1B approval counts, O*NET SOC codes, and DOL/ETA FY2025 LCA cross-references.
-          Production deployments wire these exact views to the Python backend.
+          This interface submits your inputs to the real Python rules engine
+          (<span className="font-mono">/api/triage</span>, <span className="font-mono">/api/liveness</span>)
+          running Gates 1–6 against a real, ~30,000-company H-1B sponsorship-history dataset,
+          BLS/O*NET occupational data, a real DOL/ETA FY2025 LCA cross-reference, and live
+          Greenhouse/Lever/Ashby job boards. See the Methodology page for exact source attribution
+          and known limitations.
         </p>
         <span className="font-mono text-xs text-[#64707D] dark:text-[#788696] whitespace-nowrap shrink-0">
-          Sample Fixture · 24 Employers
+          ~30,369 Companies
         </span>
       </section>
     </div>

@@ -1,25 +1,31 @@
 import { useMemo, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { ArrowRight, Plus, RotateCcw, X } from 'lucide-react';
+import { ArrowRight, Plus, RotateCcw, Save, Trash2, X } from 'lucide-react';
 import { SAMPLE_PRESET_INPUT, SUGGESTED_NICHE_KEYWORDS } from '../data/sampleDataset';
-import { computeTimelineAssessment, validateGate1 } from '../engine/triageEngine';
+import { RISK_TIER_LABEL, previewTimelineDetail, validateGate1 } from '../engine/triageEngine';
 import { getTodayIsoDate } from '../lib/today';
+import { deleteProfile, listProfiles, saveProfile, type SavedProfile } from '../lib/profiles';
 import type { Gate1ValidationError, TriageInput } from '../types/triage';
 import { GateStatusStamp } from './StatusStamp';
 
 interface InputFormScreenProps {
   initialInput: TriageInput;
   onRunTriage: (input: TriageInput) => void | Promise<void>;
-  isRunningGate6: boolean;
+  isSubmitting: boolean;
+  submitError: string | null;
 }
 
 export function InputFormScreen({
   initialInput,
   onRunTriage,
-  isRunningGate6,
+  isSubmitting,
+  submitError,
 }: InputFormScreenProps) {
   const [formState, setFormState] = useState<TriageInput>(initialInput);
   const [keywordDraft, setKeywordDraft] = useState('');
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
+  const [profiles, setProfiles] = useState<SavedProfile[]>(() => listProfiles());
+  const [profileNameDraft, setProfileNameDraft] = useState('');
+  const [selectedProfileName, setSelectedProfileName] = useState('');
 
   const validationErrors = useMemo(() => validateGate1(formState), [formState]);
   const isGate1Ready = validationErrors.length === 0;
@@ -45,7 +51,7 @@ export function InputFormScreen({
     );
     if (hasTimelineErrors) return null;
     try {
-      return computeTimelineAssessment(formState);
+      return previewTimelineDetail(formState);
     } catch {
       return null;
     }
@@ -93,6 +99,29 @@ export function InputFormScreen({
     setFormState(SAMPLE_PRESET_INPUT);
     setKeywordDraft('');
     setHasAttemptedSubmit(false);
+    setSelectedProfileName('');
+  };
+
+  const handleSaveProfile = () => {
+    const name = profileNameDraft.trim();
+    if (!name) return;
+    setProfiles(saveProfile(name, formState));
+    setSelectedProfileName(name);
+    setProfileNameDraft('');
+  };
+
+  const handleLoadProfile = (name: string) => {
+    const profile = profiles.find((p) => p.name === name);
+    setSelectedProfileName(name);
+    if (!profile) return;
+    setFormState(profile.input);
+    setKeywordDraft('');
+    setHasAttemptedSubmit(false);
+  };
+
+  const handleDeleteProfile = (name: string) => {
+    setProfiles(deleteProfile(name));
+    if (selectedProfileName === name) setSelectedProfileName('');
   };
 
   const handleClearAll = () => {
@@ -106,6 +135,7 @@ export function InputFormScreen({
     });
     setKeywordDraft('');
     setHasAttemptedSubmit(false);
+    setSelectedProfileName('');
   };
 
   const handleSubmit = (e: FormEvent) => {
@@ -182,9 +212,9 @@ export function InputFormScreen({
           <p className="text-sm text-[#4A5563] dark:text-[#9AA7B5] mt-1 max-w-2xl">
             The two sections below are both Gate 1 — the only step that needs input from you. Gate
             1 enforces a hard stop if any required timeline input or at least two niche keywords
-            are omitted. Gates 2 through 6 then run automatically on submit; there's no separate
-            form step for each of them. Inputs are evaluated strictly against sample fixture data
-            in this browser prototype.
+            are omitted. Submitting sends these inputs to the real Python triage engine
+            (<span className="font-mono">/api/triage</span>), which runs Gates 2 through 5 against
+            the real ~30k-company sponsorship dataset; there's no separate form step for each gate.
           </p>
         </div>
 
@@ -206,6 +236,87 @@ export function InputFormScreen({
           </button>
         </div>
       </div>
+
+      {/* Saved profiles (this browser's localStorage only — no account/backend) */}
+      <div className="bg-[#FFFFFF] dark:bg-[#131920] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="flex items-center gap-2 flex-1">
+          <label
+            htmlFor="profile-select"
+            className="text-xs text-[#64707D] dark:text-[#788696] whitespace-nowrap"
+          >
+            Saved profiles
+          </label>
+          <select
+            id="profile-select"
+            value={selectedProfileName}
+            onChange={(e) => {
+              if (e.target.value) handleLoadProfile(e.target.value);
+            }}
+            className="h-9 px-2.5 text-xs bg-[#F8F9FA] dark:bg-[#0D1117] text-[#111820] dark:text-[#E6EDF3] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm focus:border-[#1B4D89] dark:focus:border-[#5B9BF0] focus:outline-none cursor-pointer flex-1 sm:flex-none sm:w-56"
+          >
+            <option value="">
+              {profiles.length === 0 ? 'No saved profiles yet' : 'Load a saved profile...'}
+            </option>
+            {profiles.map((p) => (
+              <option key={p.name} value={p.name}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+          {selectedProfileName && (
+            <button
+              type="button"
+              onClick={() => handleDeleteProfile(selectedProfileName)}
+              aria-label={`Delete profile ${selectedProfileName}`}
+              title={`Delete profile ${selectedProfileName}`}
+              className="h-9 w-9 inline-flex items-center justify-center text-[#64707D] hover:text-[#B42318] dark:hover:text-[#F87171] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm transition-colors cursor-pointer shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={profileNameDraft}
+            onChange={(e) => setProfileNameDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleSaveProfile();
+              }
+            }}
+            placeholder="Name this profile..."
+            aria-label="New profile name"
+            className="h-9 px-3 text-xs bg-[#FFFFFF] dark:bg-[#0D1117] text-[#111820] dark:text-[#E6EDF3] placeholder:text-[#64707D] dark:placeholder:text-[#788696] border border-[#C6CED6] dark:border-[#303B4A] rounded-sm focus:border-[#1B4D89] dark:focus:border-[#5B9BF0] focus:outline-none w-44 sm:w-48"
+          />
+          <button
+            type="button"
+            onClick={handleSaveProfile}
+            disabled={!profileNameDraft.trim()}
+            className="inline-flex items-center gap-1.5 h-9 px-3 text-xs font-medium text-[#111820] dark:text-[#E6EDF3] bg-[#F1F3F5] dark:bg-[#1A222C] border border-[#C6CED6] dark:border-[#303B4A] hover:bg-[#E5E9ED] dark:hover:bg-[#24303F] disabled:opacity-45 rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+          >
+            <Save className="w-3.5 h-3.5" />
+            <span>Save Current as Profile</span>
+          </button>
+        </div>
+      </div>
+
+      {/* API error banner (network failure or a 4xx/5xx from /api/triage) */}
+      {submitError && (
+        <div
+          role="alert"
+          className="bg-[#B42318]/[0.06] dark:bg-[#F87171]/[0.08] border border-[#B42318]/35 dark:border-[#F87171]/35 rounded-sm px-5 py-4"
+        >
+          <p className="text-sm font-semibold text-[#B42318] dark:text-[#F87171]">
+            Triage run failed
+          </p>
+          <p className="text-xs sm:text-[13px] text-[#111820] dark:text-[#E6EDF3] mt-1">
+            {submitError}
+          </p>
+        </div>
+      )}
 
       {/* Gate 1 Hard-Stop Banner (shown only after an invalid submit attempt) */}
       {hasAttemptedSubmit && validationErrors.length > 0 && (
@@ -545,12 +656,11 @@ export function InputFormScreen({
                     Also check live job boards right now (slower, real network calls)
                   </span>
                   <span className="block text-xs text-[#4A5563] dark:text-[#9AA7B5] leading-relaxed">
-                    Enables Gate 6. Queries each shortlisted employer’s real, public Greenhouse,
-                    Lever, or Ashby board — live, from your browser, right now — for open postings
-                    matching your keywords, and deterministically classifies each location string as
-                    Confirmed US, Ambiguous, Non-US, or Unknown. (The 24-employer shortlist universe
-                    itself is still a sample fixture in this browser prototype — only each shortlisted
-                    employer's live postings are real.)
+                    Enables Gate 6. The server (<span className="font-mono">/api/liveness</span>)
+                    detects each shortlisted employer's real ATS platform and queries its real,
+                    public Greenhouse, Lever, or Ashby board for open postings matching your
+                    keywords, then deterministically classifies each location string as US,
+                    Ambiguous, Non-US, or Unknown.
                   </span>
                 </div>
               </label>
@@ -567,12 +677,10 @@ export function InputFormScreen({
             </p>
             <button
               type="submit"
-              disabled={isRunningGate6}
+              disabled={isSubmitting}
               className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#1B4D89] hover:bg-[#153E6F] dark:bg-[#2563B0] dark:hover:bg-[#2E74CC] disabled:opacity-60 rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <span>
-                {isRunningGate6 ? 'Polling live ATS boards...' : 'Execute Six-Gate Triage'}
-              </span>
+              <span>{isSubmitting ? 'Running Gates 1–5...' : 'Execute Six-Gate Triage'}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -624,19 +732,19 @@ export function InputFormScreen({
                   <div className="flex justify-between gap-2">
                     <dt className="text-[#64707D] dark:text-[#788696]">Authorized end date</dt>
                     <dd className="font-mono tabular-nums text-[#111820] dark:text-[#E6EDF3]">
-                      {timelinePreview.authorizedEndDate}
+                      {timelinePreview.authorization_end}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-[#64707D] dark:text-[#788696]">Usable H-1B cap windows</dt>
                     <dd className="font-mono tabular-nums font-semibold text-[#111820] dark:text-[#E6EDF3]">
-                      {timelinePreview.usableWindowCount}
+                      {timelinePreview.usable_registration_windows.length}
                     </dd>
                   </div>
                   <div className="flex justify-between gap-2">
                     <dt className="text-[#64707D] dark:text-[#788696]">Projected risk tier</dt>
                     <dd className="font-mono text-[#111820] dark:text-[#E6EDF3]">
-                      {timelinePreview.riskTierLabel}
+                      {RISK_TIER_LABEL[timelinePreview.tier]}
                     </dd>
                   </div>
                 </dl>
@@ -651,10 +759,11 @@ export function InputFormScreen({
 
           <div className="bg-[#F1F3F5]/70 dark:bg-[#131920] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm p-4 text-xs text-[#4A5563] dark:text-[#9AA7B5] leading-relaxed">
             <strong className="font-semibold text-[#111820] dark:text-[#E6EDF3]">
-              Sample fixture mode:
+              Real data, real backend:
             </strong>{' '}
-            Submitting runs all six deterministic gates locally against 24 realistic dev-tooling,
-            platform, and infrastructure employers.
+            Submitting calls the real Python engine against the full sponsorship dataset (~30k
+            companies). Gate 6, if enabled, makes real, rate-limited network requests to each
+            shortlisted employer's live job board.
           </div>
         </aside>
       </form>
