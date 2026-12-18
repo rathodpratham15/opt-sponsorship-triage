@@ -286,6 +286,32 @@ def test_gate6_classify_location_ambiguous_vs_confirmed_us():
     assert classify_location("") == "unknown"
 
 
+def test_gate6_classify_location_handles_ordinary_us_and_non_us_strings():
+    """Regression test for a real break found by testing classify_location()
+    against ordinary (not adversarial) postings: the original US/non-US
+    marker lists were a handful of tokens from one sample run's own
+    postings, not a real US-state or country list, so plain strings like
+    "Austin, TX" or "Costa Rica" fell through to `unknown`."""
+    sys.path.insert(0, str(HERE.parent))
+    from opt_sponsorship_triage import classify_location
+
+    for loc in ["Austin, TX", "Seattle, WA", "Chicago, IL", "Remote (US)"]:
+        assert classify_location(loc) == "us", f"{loc!r} should be 'us', found something else"
+
+    for loc in ["Costa Rica", "Seoul, South Korea", "Dublin, Ireland", "Remote - Germany"]:
+        assert classify_location(loc) == "non_us", f"{loc!r} should be 'non_us', found something else"
+
+    assert classify_location("Remote - Americas") == "ambiguous", (
+        "a standalone region token like 'Americas' is evidence of multi-country scope "
+        "without needing the literal word 'USA' in the same string"
+    )
+    # "CAN" (Canada's common abbreviation) must never trip the 2-letter US
+    # postal-code regex meant for "CA" (California) -- no US marker should
+    # fire here at all.
+    assert classify_location("Toronto, ON, CAN") != "us"
+    assert classify_location("Toronto, Ontario, Canada") == "non_us"
+
+
 def test_gate6_title_niche_match_uses_runs_own_keywords():
     sys.path.insert(0, str(HERE.parent))
     from opt_sponsorship_triage import title_niche_match
@@ -309,6 +335,7 @@ def main():
     testCase("Engineering cross-check judges the matched title, not the whole blob", test_engineering_crosscheck_uses_matched_title_not_whole_blob)
     testCase("Comma-formatted approvals and duplicate rows do not crash", test_duplicate_company_and_comma_formatted_approvals_do_not_crash)
     testCase("Gate 6 classify_location: ambiguous vs confirmed-US", test_gate6_classify_location_ambiguous_vs_confirmed_us)
+    testCase("Gate 6 classify_location: ordinary US/non-US strings (regression)", test_gate6_classify_location_handles_ordinary_us_and_non_us_strings)
     testCase("Gate 6 title_niche_match uses this run's own keywords", test_gate6_title_niche_match_uses_runs_own_keywords)
 
     print(f"\n{passed} passed, {failed} failed")

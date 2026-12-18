@@ -33,6 +33,7 @@ import argparse
 import ast
 import csv
 import json
+import re
 import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -58,15 +59,64 @@ ENGINEERING_KEYWORDS = ("engineer", "architect", "developer")
 # US-worksite markers, both directions. Extend if a real run hits a location
 # string neither list recognizes -- never guess silently. A listing that
 # names both the US and another country (e.g. "Americas (USA or Canada)") is
-# `ambiguous`, not `confirmed_us`, even though "USA" appears in the string --
-# a real judgment call, named here instead of left implicit.
+# `ambiguous`, not `us`, even though "USA" appears in the string -- a real
+# judgment call, named here instead of left implicit.
+#
+# Found via a real run (not synthetic): the original marker lists here were
+# {"united states", "usa", "san francisco", "new york", "denver", "campbell",
+# "us-ca", "us-ny", "us-co"} / {"india", "canada", "united kingdom", " uk",
+# "gurugram", "manchester", "hyderabad", "telangana"} -- a handful of tokens
+# evidently copied from one sample run's own postings, not a real US-state or
+# country list. Checked directly: classify_location() called "Austin, TX",
+# "Seattle, WA", "Chicago, IL", and even "Remote (US)" `unknown`, and called
+# "Costa Rica" and "Seoul, South Korea" `unknown` instead of `non_us`. That's
+# a real break found by testing the function against ordinary postings, not
+# an edge case. Expanded below to all 50 US states (postal code + full name)
+# and a broader (still not exhaustive) non-US country list; see
+# test_gate6_classify_location_handles_ordinary_us_and_non_us_strings in
+# engine/tests/ for the exact regression cases this fix locks in.
+US_STATE_CODES = (
+    "al", "ak", "az", "ar", "ca", "co", "ct", "de", "fl", "ga", "hi", "id",
+    "il", "in", "ia", "ks", "ky", "la", "me", "md", "ma", "mi", "mn", "ms",
+    "mo", "mt", "ne", "nv", "nh", "nj", "nm", "ny", "nc", "nd", "oh", "ok",
+    "or", "pa", "ri", "sc", "sd", "tn", "tx", "ut", "vt", "va", "wa", "wv",
+    "wi", "wy", "dc",
+)
+# A 2-letter postal code is only trusted as a word-boundary match right
+# after a comma ("City, ST") -- never a bare substring check like the other
+# marker lists -- specifically so "Canada" ("CAN") can never match "CA".
+US_STATE_CODE_PATTERN = re.compile(
+    r",\s*(?:" + "|".join(US_STATE_CODES) + r")\b", re.IGNORECASE
+)
 US_MARKERS = (
-    "united states", "usa", "san francisco", "new york", "denver",
-    "campbell", "us-ca", "us-ny", "us-co",
+    "united states", "usa", "u.s.", "us remote", "remote - us",
+    "remote (us)", "remote, us", "remote-us", "remote us",
+    "san francisco", "new york", "denver", "campbell",
+    "alabama", "alaska", "arizona", "arkansas", "california", "colorado",
+    "connecticut", "delaware", "florida", "georgia", "hawaii", "idaho",
+    "illinois", "indiana", "iowa", "kansas", "kentucky", "louisiana",
+    "maine", "maryland", "massachusetts", "michigan", "minnesota",
+    "mississippi", "missouri", "montana", "nebraska", "nevada",
+    "new hampshire", "new jersey", "new mexico", "north carolina",
+    "north dakota", "ohio", "oklahoma", "oregon", "pennsylvania",
+    "rhode island", "south carolina", "south dakota", "tennessee", "texas",
+    "utah", "vermont", "virginia", "washington", "west virginia",
+    "wisconsin", "wyoming",
+)
+# Region/continent-scope tokens are `ambiguous` on their own -- "Remote -
+# Americas" does not need to also contain the literal word "USA" to be
+# evidence the worksite could be outside the US.
+AMBIGUOUS_REGION_MARKERS = (
+    "americas", "north america", "latam", "emea", "apac", "us & canada",
+    "us/canada", "us and canada", "global", "worldwide", "anywhere",
 )
 NON_US_OR_AMBIGUOUS_MARKERS = (
     "india", "canada", "united kingdom", " uk", "gurugram", "manchester",
-    "hyderabad", "telangana",
+    "hyderabad", "telangana", "germany", "ireland", "france", "netherlands",
+    "australia", "singapore", "south korea", "costa rica", "brazil",
+    "mexico", "japan", "china", "spain", "italy", "poland", "portugal",
+    "switzerland", "sweden", "israel", "philippines", "vietnam", "argentina",
+    "colombia", "pakistan", "bangladesh", "indonesia", "new zealand",
 )
 
 # Originally copied verbatim from the course recipe's card.md "What it cannot
@@ -242,7 +292,9 @@ def classify_location(location: str) -> str:
     an "or Canada" listing is evidence the worksite could be either, not
     evidence it's the US."""
     loc = (location or "").lower()
-    has_us = any(m in loc for m in US_MARKERS)
+    if any(m in loc for m in AMBIGUOUS_REGION_MARKERS):
+        return "ambiguous"
+    has_us = bool(US_STATE_CODE_PATTERN.search(loc)) or any(m in loc for m in US_MARKERS)
     has_other = any(m in loc for m in NON_US_OR_AMBIGUOUS_MARKERS)
     if has_us and has_other:
         return "ambiguous"
@@ -280,6 +332,13 @@ def check_company_liveness(
         "ats_platform": detected["ats_platform"],
         "detection_status": detected["detection_status"],
         "open_job_count": detected.get("open_job_count", 0),
+        # The human-facing board URL (e.g. https://jobs.lever.co/{slug}),
+        # not the JSON API URL -- detect_ats() already computes this via
+        # each scraper's own public_url(); previously dropped here, which
+        # meant a UI had no way to let a user browse the full board when 0
+        # postings matched this run's own keywords (a real, common case:
+        # the company is live but not hiring for this niche right now).
+        "ats_url": detected.get("ats_url", ""),
         "niche_matches": [],
         "niche_match_count": 0,
         "confirmed_us": False,
@@ -298,10 +357,19 @@ def check_company_liveness(
         if not title_niche_match(title, keywords):
             continue
         location = job.get("location") or ""
+        # job_id/source_url/department/date_posted already exist on every
+        # normalize_job() record (see scrapers/*/scraper.py) -- previously
+        # dropped here, which meant a UI consuming this function's output
+        # had no way to link back to the actual live posting it was told
+        # matched. Carried through now; never fabricated when absent.
         matches.append({
             "title": title,
             "location": location,
             "location_class": classify_location(location),
+            "job_id": job.get("job_id") or "",
+            "source_url": job.get("source_url") or "",
+            "department": job.get("department") or "",
+            "date_posted": job.get("date_posted") or "",
         })
     base["niche_matches"] = matches
     base["niche_match_count"] = len(matches)
@@ -321,6 +389,72 @@ def run_liveness_gate(table1: list[dict[str, Any]], keywords: list[str], delay: 
     return results
 
 
+def _safe_int(raw: Any) -> int | None:
+    try:
+        return int(float(str(raw).replace(",", "").strip() or "0"))
+    except (ValueError, TypeError):
+        return None
+
+
+def dol_lca_row_for_api(dol_lca_row: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The real per-employer DOL LCA aggregate (engine/ingest_dol_lca.py's own
+    output columns), trimmed to what a consumer needs -- never invents a wage
+    figure or field this dataset doesn't actually have (see
+    data/dol_lca_fy2025-audit.md: the real aggregate has no wage column)."""
+    if not dol_lca_row:
+        return None
+    return {
+        "total_filings": _safe_int(dol_lca_row.get("total_filings")),
+        "certified_count": _safe_int(dol_lca_row.get("certified_count")),
+        "denied_count": _safe_int(dol_lca_row.get("denied_count")),
+        "withdrawn_count": _safe_int(dol_lca_row.get("withdrawn_count")),
+        "other_status_count": _safe_int(dol_lca_row.get("other_status_count")),
+        "top_soc_code": dol_lca_row.get("top_soc_code") or "",
+        "top_soc_title": dol_lca_row.get("top_soc_title") or "",
+        "top_worksite_states": dol_lca_row.get("top_worksite_states") or "",
+    }
+
+
+def table1_row_for_api(row: dict[str, Any]) -> dict[str, Any]:
+    """Curated, real fields only -- this dataset has one cumulative approval
+    count per company, not a per-year breakdown, and no per-matched-title
+    approval/SOC split; nothing here is invented to fill either gap."""
+    return {
+        "company_name": row.get("company_name", ""),
+        "industry": row.get("industry", ""),
+        "website": row.get("website", ""),
+        "city": row.get("city", ""),
+        "state": row.get("state", ""),
+        "latest_funding_stage": row.get("latest_funding_stage", ""),
+        "latest_funding_date": row.get("latest_funding_date", ""),
+        "total_approvals": _safe_int(row.get("_approvals")),
+        "total_denials": _safe_int(row.get("Total Denials")),
+        "approval_rate": row.get("Approval_Rate", ""),
+        "median_salary_offered": row.get("median_salary_offered", ""),
+        "matched_title": row.get("_matched_title", ""),
+        "engineering_keyword_match": row.get("_engineering_keyword_match", "no"),
+        "dol_lca_fy2025": dol_lca_row_for_api(row.get("_dol_lca_fy2025")),
+    }
+
+
+def table2_row_for_api(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "company_name": row.get("company_name", ""),
+        "industry": row.get("industry", ""),
+        "latest_funding_stage": row.get("latest_funding_stage", ""),
+        "latest_funding_date": row.get("latest_funding_date", ""),
+        "median_salary_offered": row.get("median_salary_offered", ""),
+    }
+
+
+def funding_flag_row_for_api(row: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "company_name": row.get("company_name", ""),
+        "latest_funding_stage": row.get("latest_funding_stage", ""),
+        "total_approvals": _safe_int(row.get("_approvals")),
+    }
+
+
 def build_report_json(
     *,
     run_id: str,
@@ -338,6 +472,9 @@ def build_report_json(
     liveness_results: list[dict[str, Any]] | None = None,
     dol_lca_matched_count: int = 0,
     dol_lca_checked: bool = False,
+    table1: list[dict[str, Any]] | None = None,
+    table2: list[dict[str, Any]] | None = None,
+    funding_flagged: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     gates = [
         {"gate_name": "timeline-input", "status": "passed"},
@@ -379,6 +516,9 @@ def build_report_json(
             "table1_total": sponsor_match_count,
             "source_audit": "data/dol_lca_fy2025-audit.md",
         } if dol_lca_checked else "not available (data/dol_lca_fy2025_by_employer.csv missing)",
+        "table1": [table1_row_for_api(r) for r in table1] if table1 is not None else [],
+        "table2": [table2_row_for_api(r) for r in table2] if table2 is not None else [],
+        "funding_flagged": [funding_flag_row_for_api(r) for r in funding_flagged] if funding_flagged is not None else [],
     }
 
 
@@ -649,30 +789,52 @@ def dol_lca_lookup(company_name: str, index: dict[str, dict[str, Any]]) -> dict[
     return index.get(normalize_employer_name(company_name))
 
 
-def run(args: argparse.Namespace) -> int:
-    problems = apply_timeline_gate(args)
-    if problems:
-        print("Gate 1 (timeline-input) FAILED — halting before any company is matched:", file=sys.stderr)
-        for p in problems:
-            print(f"  - {p}", file=sys.stderr)
-        return 1
+class Gate1Error(ValueError):
+    """Gate 1's hard stop. Carries the same human-readable problems list the
+    CLI prints -- any caller (CLI, web API) decides how to surface them."""
 
-    timeline_result = compute_tier(
-        args.program_end, args.opt_start, args.stem_opt_elected == "yes", args.as_of
-    )
+    def __init__(self, problems: list[str]):
+        super().__init__("; ".join(problems))
+        self.problems = problems
 
-    rows = list(csv.DictReader(open(args.csv)))
+
+def run_pipeline(
+    *,
+    program_end: date,
+    opt_start: date,
+    stem_opt_elected: bool,
+    keywords: list[str],
+    as_of: date | None = None,
+    csv_path: Path = DEFAULT_CSV,
+    soc_csv: Path = DEFAULT_SOC_CSV,
+    dol_lca_csv: Path = DEFAULT_DOL_LCA_CSV,
+    check_liveness: bool = False,
+    liveness_delay: float = 0.5,
+    log: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """The real six-gate pipeline (Gates 2-6; caller has already cleared Gate
+    1 -- see apply_timeline_gate() for the CLI's own flag-worded version, or
+    write an equivalent for a different interface, e.g. a web API). No
+    argparse, no file writes -- this is what both the CLI's run() and
+    web/api/triage.py call; neither reimplements any of this logic.
+
+    Returns a dict with run_id, report_json, report_md, and summary. Raises
+    nothing of its own; the caller is responsible for Gate 1 before calling.
+    """
+    timeline_result = compute_tier(program_end, opt_start, stem_opt_elected, as_of)
+
+    rows = list(csv.DictReader(open(csv_path)))
     total_rows = len(rows)
     sponsored_rows, unsponsored_rows = apply_sponsorship_gate(rows)
 
-    dol_lca_index = load_dol_lca_index(args.dol_lca_csv)
+    dol_lca_index = load_dol_lca_index(dol_lca_csv)
 
     table1 = sorted(
-        (r for r in sponsored_rows if niche_match(r, args.keyword)),
+        (r for r in sponsored_rows if niche_match(r, keywords)),
         key=lambda r: r["company_name"].lower(),
     )
     for r in table1:
-        matched = matched_titles(r, args.keyword)
+        matched = matched_titles(r, keywords)
         r["_matched_title"] = "; ".join(matched)
         r["_engineering_keyword_match"] = "yes" if engineering_titled_matches(matched) else "no"
         r["_dol_lca_fy2025"] = dol_lca_lookup(r["company_name"], dol_lca_index)
@@ -680,7 +842,7 @@ def run(args: argparse.Namespace) -> int:
     dol_lca_matched_count = sum(1 for r in table1 if r["_dol_lca_fy2025"] is not None)
 
     table2 = sorted(
-        (r for r in unsponsored_rows if niche_match(r, args.keyword)),
+        (r for r in unsponsored_rows if niche_match(r, keywords)),
         key=lambda r: r["company_name"].lower(),
     )
 
@@ -702,26 +864,28 @@ def run(args: argparse.Namespace) -> int:
         key=lambda r: r["company_name"].lower(),
     )
 
-    soc_rows = load_soc_rows(args.soc_csv)
+    soc_rows = load_soc_rows(soc_csv)
 
     liveness_results: list[dict[str, Any]] | None = None
-    if args.check_liveness:
+    if check_liveness:
         if not table1:
-            print("Gate 6 (liveness) skipped — Table 1 is empty, nothing to check.", file=sys.stderr)
+            if log:
+                log("Gate 6 (liveness) skipped — Table 1 is empty, nothing to check.")
             liveness_results = []
         else:
-            print(f"Gate 6: checking {len(table1)} Table 1 compan{'y' if len(table1) == 1 else 'ies'} "
-                  f"against their real, live job boards...", file=sys.stderr)
-            liveness_results = run_liveness_gate(table1, args.keyword, args.liveness_delay)
+            if log:
+                log(f"Gate 6: checking {len(table1)} Table 1 compan{'y' if len(table1) == 1 else 'ies'} "
+                    f"against their real, live job boards...")
+            liveness_results = run_liveness_gate(table1, keywords, liveness_delay)
 
-    run_id = f"opt-sponsorship-triage-{(args.as_of or date.today()).isoformat()}"
+    run_id = f"opt-sponsorship-triage-{(as_of or date.today()).isoformat()}"
 
     report_json = build_report_json(
         run_id=run_id,
-        program_end=args.program_end,
-        opt_start=args.opt_start,
-        stem_opt_elected=args.stem_opt_elected == "yes",
-        keywords=args.keyword,
+        program_end=program_end,
+        opt_start=opt_start,
+        stem_opt_elected=stem_opt_elected,
+        keywords=keywords,
         total_rows=total_rows,
         sponsor_match_count=len(table1),
         no_sponsor_history_count=len(table2),
@@ -740,11 +904,14 @@ def run(args: argparse.Namespace) -> int:
         liveness_results=liveness_results,
         dol_lca_matched_count=dol_lca_matched_count,
         dol_lca_checked=bool(dol_lca_index),
+        table1=table1,
+        table2=table2,
+        funding_flagged=funding_flagged,
     )
 
     report_md = build_report_md(
         run_id=run_id,
-        keywords=args.keyword,
+        keywords=keywords,
         total_rows=total_rows,
         gate2_pass_count=len(sponsored_rows),
         table1=table1,
@@ -759,13 +926,6 @@ def run(args: argparse.Namespace) -> int:
         dol_lca_checked=bool(dol_lca_index),
     )
 
-    args.log_dir.mkdir(parents=True, exist_ok=True)
-    args.report_dir.mkdir(parents=True, exist_ok=True)
-    json_path = args.log_dir / f"{run_id}.json"
-    md_path = args.report_dir / f"{run_id}.md"
-    json_path.write_text(json.dumps(report_json, indent=2), encoding="utf-8")
-    md_path.write_text(report_md, encoding="utf-8")
-
     summary = (f"{total_rows} total rows, {len(sponsored_rows)} with sponsorship evidence, "
                f"{len(table1)} niche-matched sponsors, {len(table2)} niche-matched with no "
                f"sponsorship history, {len(funding_flagged)} funding-stage flags.")
@@ -773,7 +933,45 @@ def run(args: argparse.Namespace) -> int:
         confirmed_us_count = sum(1 for r in liveness_results if r["confirmed_us"])
         summary += (f" Gate 6: {len(liveness_results)} checked, "
                     f"{confirmed_us_count} confirmed US-worksite live posting(s).")
-    print(summary)
+
+    return {
+        "run_id": run_id,
+        "report_json": report_json,
+        "report_md": report_md,
+        "summary": summary,
+    }
+
+
+def run(args: argparse.Namespace) -> int:
+    problems = apply_timeline_gate(args)
+    if problems:
+        print("Gate 1 (timeline-input) FAILED — halting before any company is matched:", file=sys.stderr)
+        for p in problems:
+            print(f"  - {p}", file=sys.stderr)
+        return 1
+
+    result = run_pipeline(
+        program_end=args.program_end,
+        opt_start=args.opt_start,
+        stem_opt_elected=args.stem_opt_elected == "yes",
+        keywords=args.keyword,
+        as_of=args.as_of,
+        csv_path=args.csv,
+        soc_csv=args.soc_csv,
+        dol_lca_csv=args.dol_lca_csv,
+        check_liveness=args.check_liveness,
+        liveness_delay=args.liveness_delay,
+        log=lambda msg: print(msg, file=sys.stderr),
+    )
+
+    args.log_dir.mkdir(parents=True, exist_ok=True)
+    args.report_dir.mkdir(parents=True, exist_ok=True)
+    json_path = args.log_dir / f"{result['run_id']}.json"
+    md_path = args.report_dir / f"{result['run_id']}.md"
+    json_path.write_text(json.dumps(result["report_json"], indent=2), encoding="utf-8")
+    md_path.write_text(result["report_md"], encoding="utf-8")
+
+    print(result["summary"])
     print(f"Wrote {json_path}")
     print(f"Wrote {md_path}")
     return 0
