@@ -172,6 +172,60 @@ this correction in rather than silently fixing it, since catching my own
 unverified claim before it shipped is exactly the kind of thing this log
 exists to make visible.)
 
+## 6. Ethics / privacy gate (`ethics_privacy_gate.py`)
+
+First run, before the `.gitignore` fix below:
+
+```
+$ python3 ethics_privacy_gate.py
+=== 1. Secret scan (git-tracked files) ===
+Scanned 65 tracked files.
+PASS — no secret-shaped strings found in any tracked file.
+
+=== 2. .gitignore coverage ===
+GAP — not covered by .gitignore: ['*.pem', '*.key', 'credentials.json', 'id_rsa']
+
+=== 3. PII-column audit (data/*.csv) ===
+mapped_student_employment_targets_v3.csv:
+  - 'phone' (business contact phone number, from SEC Form D): populated for 30,367 rows
+  - 'executive_officers' (real individual name(s), from SEC Form D): populated for 28,987 rows
+  - 'board_directors' (real individual name(s), from SEC Form D): populated for 19,247 rows
+This is third-party, public-record data (SEC Form D disclosures), reused
+unmodified under its own MIT license — see data/SOURCES.md. Not generated
+or redacted by this project.
+
+=== 3b. Does the API/report layer forward these columns? (self-verified via grep, not asserted) ===
+Not exposed — table1_row_for_api() forwards none of ['board_directors', 'executive_officers', 'phone']
+Not exposed — table2_row_for_api() forwards none of ['board_directors', 'executive_officers', 'phone']
+Not exposed — funding_flag_row_for_api() forwards none of ['board_directors', 'executive_officers', 'phone']
+PASS — none of the PII-like columns reach the API/report output.
+
+GATE RESULT: PASS (secret scan clean; PII finding reported above, not a failure)
+exit=0
+```
+
+A real gap: `.gitignore` didn't cover `*.pem`/`*.key`/`credentials.json`/
+`id_rsa`. Fixed immediately (additive, four lines). Re-ran:
+
+```
+$ python3 ethics_privacy_gate.py
+=== 2. .gitignore coverage ===
+PASS — all expected secret-prone patterns are in .gitignore.
+(sections 1, 3, 3b unchanged from above)
+GATE RESULT: PASS (secret scan clean; PII finding reported above, not a failure)
+exit=0
+```
+
+The real, substantive finding from this run — not previously surfaced
+anywhere in this project — is that `data/mapped_student_employment_targets_v3.csv`
+carries real individual names (`executive_officers`, `board_directors`) and
+business phone numbers, sourced from public SEC Form D filings via the
+third-party 80 Days to Stay dataset (see `data/SOURCES.md`). This project
+didn't generate that data and has no license right to redact it, but it
+also never forwards those columns into any API response or report — the
+grep-based self-check in section 3b of the script confirms that structurally,
+rather than asserting it.
+
 ## What this log does not cover
 
 It does not include the 2026-12-18 session's commands verbatim (the

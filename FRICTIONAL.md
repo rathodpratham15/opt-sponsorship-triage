@@ -101,17 +101,27 @@ below on why they weren't committed same-day as written).
    changed from "best possible personal portfolio project" to "this
    repo as a graded final-project submission against a 250-point capstone
    rubric." This is a real, material scope change, logged here per the
-   rubric's own instruction. **Status: open** — not yet confirmed with the
-   user whether `opt-sponsorship-triage` is the same project named in
-   their Final Project Pitch Film. If it isn't, that needs its own dated
-   entry here explaining the change and the reason, before submission.
+   rubric's own instruction.
+   **Status: resolved, 2026-12-19.** The user shared the TA's actual
+   submission comment on their Final Project Pitch Film. It reads, in
+   full: *"OPT Sponsorship Triage: Explain what you add beyond the
+   Reallocation Engine and show each join from posting to legal employer,
+   historical filings, and occupation. Handle name changes,
+   parent/subsidiary distinctions, and uncertain title-to-SOC matches. A
+   live listing does not establish hiring intent or current sponsorship;
+   use separate statuses and label unknowns. To find misses, audit cases
+   excluded at each gate and compare against independently sourced jobs,
+   including unsupported boards. Show one matched, one ambiguous, and one
+   missed case with evidence."* That comment names "OPT Sponsorship
+   Triage" directly and is, word-for-word, the same audit prompt answered
+   earlier in this session (Databricks/GitLab/HashiCorp evidence) — so
+   this repo is confirmed to be the pitched project. No scope-change entry
+   needed.
 
 ---
 
 ## Known open items (not yet resolved, tracked here so they aren't lost)
 
-- Confirm this repo matches the pitched final project, or log why it
-  changed (item 8).
 - Gate 4's hardcoded SOC pair (item 5).
 - The likely Deloitte duplicate-row data-quality issue (item 6).
 - Add `nikbearbrown` as a GitHub collaborator (needs the user's own GitHub
