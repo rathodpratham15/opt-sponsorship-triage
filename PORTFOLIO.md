@@ -110,5 +110,4 @@ ordering can't be misread as a recommendation this system never computed.
 ---
 
 Pull request for this submission:
-`https://github.com/rathodpratham15/opt-sponsorship-triage/pull/new/contrib/pratham-r-portfolio-piece`
-(link to be replaced with the opened PR's real URL once created).
+https://github.com/rathodpratham15/opt-sponsorship-triage/pull/1
