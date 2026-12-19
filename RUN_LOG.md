@@ -1,0 +1,186 @@
+# Run log
+
+Real commands, run against this actual repo, with their real output pasted
+verbatim below each one. All output on this page was captured on
+**2026-12-19**, the same day it was written — nothing here is reconstructed
+from memory. Earlier session work (2026-12-18, see `FRICTIONAL.md`) is
+described narratively there rather than re-pasted here, since its exact
+terminal output wasn't preserved outside the conversation transcript; rather
+than reproduce it from memory and risk a wrong number, every number in this
+file was re-produced live today.
+
+## 1. Full test suite
+
+```
+$ python3 engine/tests/test_opt_sponsorship_triage.py
+test_opt_sponsorship_triage.py
+  ✓ Gate 1 hard-stops on missing timeline input
+  ✓ Gate 1 hard-stops on fewer than 2 keywords
+  ✓ Gate 2 excludes zero/blank-approval rows
+  ✓ Gate 3 is case-insensitive; an unmatched keyword is reported honestly
+  ✓ Funding-stage implausibility flag fires on an Intel-shaped row
+  ✓ Table 2's structural-empty explanation appears when empty
+  ✓ Table 1 ordering is alphabetical, never by approval count
+  ✓ Engineering cross-check judges the matched title, not the whole blob
+  ✓ Comma-formatted approvals and duplicate rows do not crash
+  ✓ Gate 6 classify_location: ambiguous vs confirmed-US
+  ✓ Gate 6 classify_location: ordinary US/non-US strings (regression)
+  ✓ Gate 6 title_niche_match uses this run's own keywords
+
+12 passed, 0 failed
+```
+
+Black-box: this invokes the real CLI against tiny fixture CSVs and inspects
+real JSON/MD output. No mocks of the engine itself.
+
+## 2. Frontend typecheck and build
+
+```
+$ npm run lint
+> opt-sponsorship-triage-web@0.1.0 lint
+> tsc --noEmit
+
+(no output — clean)
+
+$ npm run build
+> opt-sponsorship-triage-web@0.1.0 build
+> vite build
+
+You are using Node.js 20.18.2. Vite requires Node.js version 20.19+ or
+22.12+. Please upgrade your Node.js version.
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 1684 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   1.55 kB │ gzip:  0.70 kB
+dist/assets/index-BNBsJ0d8.css   31.74 kB │ gzip:  6.48 kB
+dist/assets/index-aTsmuhbc.js   342.75 kB │ gzip: 96.88 kB
+✓ built in 4.91s
+```
+
+**Honest note on the Node version warning**: the build succeeds despite it,
+but the local dev machine's Node (20.18.2) is below Vite 7's stated minimum
+(20.19+). Not fixed here — a real, unresolved local-environment gap, noted
+rather than hidden.
+
+## 3. Live API call against the real engine (not a fixture)
+
+Started the real dev API server (`web/scripts/dev_api_server.py`, port
+8787) and sent it a real POST body:
+
+```
+$ curl -s http://127.0.0.1:8787/api/triage -X POST \
+    -H 'Content-Type: application/json' \
+    -d '{"program_end":"2026-12-31","opt_start":"2027-02-01",
+         "stem_opt_elected":"yes",
+         "keywords":["platform","kubernetes","infrastructure"]}'
+```
+
+Response (top-level shape and the fields that matter most):
+
+```json
+{
+  "sponsor_match_count": 37,
+  "table1_len": 37,
+  "timeline_detail": {
+    "as_of": "2026-12-19",
+    "program_end": "2026-12-31",
+    "opt_start": "2027-02-01",
+    "opt_end": "2028-02-01",
+    "stem_opt_elected": true,
+    "authorization_end": "2030-02-01",
+    "usable_registration_windows": [2027, 2028, 2029],
+    "tier": "safe"
+  }
+}
+```
+
+(Full top-level key set returned: `dol_lca_fy2025_cross_reference`,
+`funding_flagged`, `funding_stage_implausibility_flag_count`, `gates`,
+`generated_at`, `liveness_check`, `niche_keywords`,
+`no_sponsor_history_count`, `run_id`, `soc_codes_reported`,
+`sponsor_evidence_count`, `sponsor_match_count`, `student_timeline`,
+`table1`, `table2`, `timeline_detail`, `timeline_risk_tier`,
+`total_rows_scanned`.)
+
+Server was stopped immediately after (`pkill -f scripts/dev_api_server.py`)
+— not left running.
+
+## 4. Independent verification of a "missed case" (Gate 6 coverage gap)
+
+Gate 6 reports HashiCorp as `not_found` (not on Greenhouse, Lever, or
+Ashby — the three ATS platforms this project auto-detects). To check
+whether that's a real coverage gap rather than evidence HashiCorp isn't
+hiring, I ran a live web search against HashiCorp's own site, outside this
+project entirely:
+
+Query: `HashiCorp careers open positions software engineer
+hashicorp.com/careers`
+
+Real results included (among ~19 links returned):
+- [open positions](https://hashicorp.com/careers/open-positions)
+- [Sr. Software Engineer, HashiCorp Vault Secrets (Hybrid)](https://hashicorp.com/career/6085654)
+- [Software Engineer II, HashiCorp Vault Secrets (Hybrid)](https://hashicorp.com/career/6085656)
+
+This confirms HashiCorp currently lists real, open, keyword-matching
+software-engineering roles on its own careers site — a genuine "missed
+case": real sponsorship history (per the static CSV) plus real open roles
+that Gate 6 cannot see, because HashiCorp uses a custom careers site, not
+one of the three supported ATS platforms. The search result text itself
+notes "snapshots may be out of date" — so this is treated as directional
+confirmation that the board exists and is active, not as a live posting
+count (the same honesty standard this project holds its own Gate 6 output
+to).
+
+## 5. Deliberate break attempt
+
+Tried to run the CLI with no timeline/keyword input at all:
+
+```
+$ python3 engine/opt_sponsorship_triage.py --keyword platform
+Gate 1 (timeline-input) FAILED — halting before any company is matched:
+  - --program-end is required (no 'assume January' fallback).
+  - --opt-start is required.
+  - --stem-opt-elected {yes,no} is required.
+  - At least 2 --keyword values are required (got 1). Gate 3 never
+    substitutes generic example terms for missing student input.
+exit=1
+```
+
+Then supplied the three timeline flags but still only one `--keyword`
+(below Gate 1's 2-keyword minimum), to isolate whether the keyword check
+alone still fires once the timeline fields are satisfied:
+
+```
+$ python3 engine/opt_sponsorship_triage.py \
+    --program-end 2026-12-31 --opt-start 2027-02-01 \
+    --stem-opt-elected yes --keyword platform
+Gate 1 (timeline-input) FAILED — halting before any company is matched:
+  - At least 2 --keyword values are required (got 1). Gate 3 never
+    substitutes generic example terms for missing student input.
+exit=1
+```
+
+Both hard-stop with exit code 1 before any company is scanned — no silent
+default, no partial report. (My first draft of this section asserted,
+without re-running it, that `argparse` itself would reject the missing
+flags before Gate 1's own check ran. That was wrong — real output above
+shows Gate 1's own Python code does the check and reports every missing
+field at once, which is a better failure mode than a bare usage error. Left
+this correction in rather than silently fixing it, since catching my own
+unverified claim before it shipped is exactly the kind of thing this log
+exists to make visible.)
+
+## What this log does not cover
+
+It does not include the 2026-12-18 session's commands verbatim (the
+`classify_location` before/after comparisons, the Databricks/GitLab
+evidence-gathering queries, etc.) — those are described narratively, with
+their conclusions, in `FRICTIONAL.md` and were reported to the user in that
+session, but their raw terminal output was not preserved outside the
+conversation transcript itself. Re-typing them from memory here would risk
+introducing a number that wasn't actually produced today; they're
+reproducible on demand (every command used only this repo's own CLI/tests
+and real data files) but are deliberately not re-asserted as fact here
+without re-running them.
