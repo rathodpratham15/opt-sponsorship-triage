@@ -22,6 +22,10 @@ npm-debug.log*
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+credentials.json
+id_rsa
 
 # OS cruft
 .DS_Store
