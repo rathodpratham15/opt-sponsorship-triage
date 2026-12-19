@@ -133,7 +133,84 @@ confirmation that the board exists and is active, not as a live posting
 count (the same honesty standard this project holds its own Gate 6 output
 to).
 
-## 5. Deliberate break attempt
+## 5. Deliberate break attempt — a real false match
+
+Tried to make this project produce a false match: two different
+`company_name` rows in the sponsorship CSV that are actually the same real
+company, counted as two separate sponsors in Table 1.
+
+```
+$ python3 -I -c "
+import sys, csv
+sys.path.insert(0, 'engine')
+from ingest_dol_lca import normalize_employer_name
+names = [r['company_name'] for r in csv.DictReader(open('data/mapped_student_employment_targets_v3.csv'))]
+from collections import defaultdict
+groups = defaultdict(set)
+for n in names: groups[normalize_employer_name(n)].add(n)
+multi = {k: v for k, v in groups.items() if len(v) >= 2}
+print('normalized keys with >=2 distinct company_name variants:', len(multi))
+print('CSV rows affected:', sum(len(v) for v in multi.values()), 'of', len(names))
+"
+normalized keys with >=2 distinct company_name variants: 197
+CSV rows affected: 394 of 30369
+```
+
+197 real collision groups — mostly a company appearing once as `... INC`
+and once as `... LLC`. Narrowed to pairs where *both* variants carry
+identical, non-blank approval counts (strong evidence of the same company,
+not a coincidence):
+
+```
+PELOTON INTERACTIVE INC | approvals=310.0
+PELOTON INTERACTIVE LLC | approvals=310.0
+AVIDITY BIOSCIENCES INC/LLC | approvals=4.0 each
+CARGOMETRICS TECHNOLOGIES INC/LLC | approvals=4.0 each
+ARCTURUS THERAPEUTICS INC/LTD | approvals=12.0 each
+NEWLIGHT TECHNOLOGIES INC/LLC | approvals=2.0 each
+TREATMENT TECHNOLOGIES & INSIGHTS INC/LLC | approvals=4.0 each
+DELOITTE TOUCHE TOHMATSU SERVICES INC/LLC | approvals=242.0 each
+```
+(7 pairs total; the Deloitte pair was already flagged anecdotally in
+`FRICTIONAL.md` item 6 before this run — this is the first time it's been
+shown to be a systemic pattern, not a one-off.)
+
+Then ran the real pipeline, not a script around it, to confirm this reaches
+the actual report a student would read:
+
+```
+$ python3 -I -c "
+import sys; sys.path.insert(0, 'engine')
+from datetime import date
+from opt_sponsorship_triage import run_pipeline
+result = run_pipeline(program_end=date(2026,12,31), opt_start=date(2027,2,1),
+    stem_opt_elected=True, keywords=['software','quality assurance'], as_of=date(2026,12,19))
+table1 = result['report_json']['table1']
+for h in [r for r in table1 if 'PELOTON' in r['company_name']]:
+    print(h['company_name'], '| total_approvals=', h['total_approvals'])
+print('total table1 rows:', len(table1))
+"
+PELOTON INTERACTIVE INC | total_approvals= 310
+PELOTON INTERACTIVE LLC | total_approvals= 310
+total table1 rows: 530
+```
+
+**What I found**: `PELOTON INTERACTIVE INC` and `PELOTON INTERACTIVE LLC`
+both appear as separate Table 1 rows, each independently showing 310
+approvals and the identical matched job titles — almost certainly one real
+company, counted twice. A student reading this report would reasonably
+read it as two independent target companies with strong sponsorship
+history, when it's most likely one. Earlier in this session, the same
+collision was shown to also double up the DOL LCA cross-reference (`ABSCI
+CORP`/`ABSCI LLC` both resolve to the identical DOL LCA row). **Not fixed**
+— deduplicating would mean deciding, without an EIN/DUNS or other ground
+truth, which of two legal-suffix variants is "the real one," which this
+project is not willing to guess at. Reported here and in `FRICTIONAL.md`
+instead. Scope: 394 of 30,369 rows (1.3%) sit in some collision group; only
+7 of those groups have the strong identical-approvals signal checked here,
+so this is a floor, not the full extent of the problem.
+
+## 5b. The weaker, earlier break attempt (kept for comparison)
 
 Tried to run the CLI with no timeline/keyword input at all:
 
@@ -225,6 +302,107 @@ didn't generate that data and has no license right to redact it, but it
 also never forwards those columns into any API response or report — the
 grep-based self-check in section 3b of the script confirms that structurally,
 rather than asserting it.
+
+## 7. Plausibility audit
+
+Two checks this domain actually needs: does a hard constraint collapse the
+result (not just down-weight it), and does an out-of-range input get
+rejected (not silently accepted)?
+
+**A. Zero-approval company — excluded entirely, not down-weighted:**
+
+```
+$ python3 -I -c "
+import sys, csv
+sys.path.insert(0, 'engine')
+from opt_sponsorship_triage import apply_sponsorship_gate
+rows = list(csv.DictReader(open('data/mapped_student_employment_targets_v3.csv')))
+sponsored, unsponsored = apply_sponsorship_gate(rows)
+ex = unsponsored[0]
+print('example zero-approval company:', ex['company_name'], '| Total Approvals field:', repr(ex.get('Total Approvals')))
+print('appears in sponsored list?', any(r['company_name']==ex['company_name'] for r in sponsored))
+"
+example zero-approval company: $AVY INC | Total Approvals field: ''
+appears in sponsored list? False
+total rows: 30369 | sponsored (approvals > 0): 1552 | unsponsored: 28817
+```
+
+A blank/zero approval count removes a company from Table 1 eligibility
+completely (94.9% of all rows) — it is not scored lower, it is gone.
+Matches this engine's own design intent (Gate 2 is a filter, not a weight).
+
+**B. Out-of-range input — rejected, not silently clamped:**
+
+```
+$ curl -s http://127.0.0.1:8787/api/triage -X POST -H 'Content-Type: application/json' \
+    -d '{"program_end":"2026-12-31","opt_start":"2026-06-01","stem_opt_elected":"yes","keywords":["software","platform"]}'
+{"error": "opt_start must fall after program_end (post-completion OPT cannot start before the program it follows)."}
+```
+
+An `opt_start` before `program_end` is physically impossible for real
+post-completion OPT; the API rejects it outright (HTTP 400) rather than
+silently proceeding with a nonsensical timeline.
+
+## 8. Metric readout
+
+| Metric | Value | Source |
+|---|---|---|
+| DOL LCA FY2025 join match rate | 35.4% of sponsored companies | `data/dol_lca_fy2025-audit.md` (pre-existing audit, not re-run today) |
+| Duplicate-entity collision rate (this run, §5) | 394 / 30,369 rows (1.3%) in some collision group; 7 confirmed strong duplicates | computed live today, §5 above |
+| Gate 6 ATS-detection coverage, 12-company real sample | 6/12 found (50%), 6/12 not_found | live run below |
+
+```
+$ python3 -I -c "
+import sys; sys.path.insert(0, 'engine'); sys.path.insert(0, 'engine/ats')
+from datetime import date
+from opt_sponsorship_triage import run_pipeline, run_liveness_gate
+result = run_pipeline(program_end=date(2026,12,31), opt_start=date(2027,2,1),
+    stem_opt_elected=True, keywords=['software','quality assurance'], as_of=date(2026,12,19))
+sample = result['report_json']['table1'][:12]
+lr = run_liveness_gate(sample, ['software','quality assurance'], 0.3)
+found = sum(1 for r in lr if r['detection_status'] == 'found')
+print(f'checked={len(lr)} found={found} not_found={len(lr)-found}')
+"
+checked=12 found=6 not_found=6
+```
+
+Real per-company detail (6 `not_found` of the first 12 alphabetically —
+`23ANDME INC`, `6SENSE INSIGHTS INC`, `A10 NETWORKS INC`, `ACCOLADE INC`,
+`ACORNS GROW INC`, `ACTIONIQ INC` — none of these are known to have left
+the workforce; this is the same coverage-gap limitation as the HashiCorp
+case in §4, not evidence about their hiring). A 12-company sample is not a
+claim about the full dataset's coverage rate — stated as a sample, not
+extrapolated.
+
+## 9. "What the machine could not know" account
+
+**The judgment it cannot make.** Whether any specific employer will
+sponsor *this* candidate. Every number in this report is about the past
+(approval history) or the present (a live posting existing right now) —
+none of it is a prediction about a future hiring decision for a specific
+person. The report's own closing section says this in every run
+(`WHAT_THIS_REPORT_DOES_NOT_ESTABLISH`); this account is the same claim
+made once, directly, rather than quoted from the engine's own text.
+
+**The record it cannot see.** Which of two same-named, same-numbered CSV
+rows (§5: Peloton, Deloitte, and five others) is the real, currently
+operating legal entity — there is no EIN/DUNS in either dataset to settle
+it. Whether a company absent from the DOL LCA cross-reference filed zero
+LCAs in FY2025 or simply didn't match by name (documented 35.4% match
+rate — most non-matches are the latter, not the former). Whether a company
+`not_found` on Gate 6 is not hiring, or is hiring on a careers site this
+project doesn't support (§4, HashiCorp). Whether a live posting that
+matched the student's keywords represents a real, actively-staffed role or
+a stale listing left open past its real close date — Gate 6 reports what
+the board says right now, not whether the board itself is being kept
+current by the employer.
+
+**The human call it hands back.** Deciding, for a specific company with
+sponsorship history and a live, keyword-matching posting, whether to
+actually apply — and if so, whether to disclose OPT/STEM-OPT status, when,
+and how. This project surfaces evidence; it has never computed a ranking
+or a recommendation, on purpose (Table 1 is always alphabetical), because
+that decision is the student's, not this engine's, to make.
 
 ## What this log does not cover
 

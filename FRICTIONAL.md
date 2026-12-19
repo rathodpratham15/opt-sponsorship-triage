@@ -76,16 +76,23 @@ below on why they weren't committed same-day as written).
    anti-fabrication rule this project is held to. **Status: open,
    documented as a known limitation**, not silently patched over.
 
-6. **Possible upstream data-quality duplicate — not fixed.** Querying
-   `data/dol_lca_fy2025_by_employer.csv` directly found 8 separate,
+6. **Upstream data-quality duplicates — confirmed systemic, not fixed.**
+   Querying `data/dol_lca_fy2025_by_employer.csv` directly found 8 separate,
    un-linked normalized "DELOITTE..." entities, and
    `data/mapped_student_employment_targets_v3.csv` shows
    `DELOITTE TOUCHE TOHMATSU SERVICES INC` and `...SERVICES LLC` both with
-   exactly 242.0 approvals — plausibly the same real entity counted twice
-   under two legal-suffix variants in the *source* data. Not something this
-   project's code caused, and not deduplicated, since I have no independent
-   confirmation they're the same entity. **Status: open, flagged, not
-   acted on.**
+   exactly 242.0 approvals. On 2026-12-19, a deliberate break attempt
+   (`RUN_LOG.md` §5) confirmed this is a pattern, not a one-off: 197
+   normalized-name collision groups (394 of 30,369 rows, 1.3%) exist in the
+   sponsorship CSV, and 7 of them — including `PELOTON INTERACTIVE
+   INC`/`LLC`, both with 310.0 approvals and identical matched titles —
+   show the same strong identical-numbers signal as Deloitte. Confirmed
+   live in the real pipeline: both Peloton rows appear as separate Table 1
+   entries for a real keyword run. Not something this project's code
+   caused, and not deduplicated — there is no EIN/DUNS or other ground
+   truth to decide which legal-suffix variant is "the real one," and
+   guessing would be fabricating a resolution this project has no basis
+   for. **Status: open, flagged, confirmed systemic, not acted on.**
 
 7. **Commit discipline friction.** Items 1–4 above (plus the whole
    dataset-wiring task they built on) sat as 15 uncommitted, already-tested
