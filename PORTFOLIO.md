@@ -40,7 +40,9 @@ Architecture, in one sentence: `engine/` is the single source of truth
 (CLI + two Vercel Python functions); `web/` is a stateless client that
 posts to those functions and renders what comes back.
 
-**Demo:** `git clone` the repo and run
+**Demo:** live at **https://opt-sponsorship-triage.pratham.click** — the
+same `engine/` code running server-side behind a real web UI, nothing to
+install. Or `git clone` the repo and run
 `python3 engine/opt_sponsorship_triage.py --program-end 2026-12-31
 --opt-start 2027-02-01 --stem-opt-elected yes --keyword platform --keyword
 devops` — it writes a real report from real data in under a second, no

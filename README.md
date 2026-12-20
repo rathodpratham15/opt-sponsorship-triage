@@ -33,6 +33,37 @@ there to read it), and the web frontend's typecheck + build. Prints a
 PASS/FAIL per step and exits nonzero on any failure — nothing to interpret,
 nothing else to install first.
 
+## How I validated this
+
+Not "it runs" — here's why you can believe its output, with the commands
+that reproduce each number (full detail, with pasted terminal output, in
+`RUN_LOG.md`):
+
+- **A deliberate attempt to break it.** Ran the real dedup logic against
+  all 30,369 rows looking for a false match. Found one: `PELOTON
+  INTERACTIVE INC` and `PELOTON INTERACTIVE LLC` are almost certainly the
+  same company, both reporting 310 approvals and an identical matched-title
+  list — a real, reproducible risk, reported in `RUN_LOG.md` §5 rather than
+  silently patched (there's no EIN/DUNS in either source dataset to decide
+  which suffix variant is "real").
+- **An independent check of a coverage gap.** Gate 6 reports HashiCorp as
+  `not_found` (not detected on Greenhouse/Lever/Ashby). An independent web
+  search confirmed HashiCorp has real, currently open, keyword-matching
+  roles on its own custom careers site — `not_found` means "this engine
+  couldn't detect it," never "not hiring." `RUN_LOG.md` §4.
+- **A real metric readout.** A 12-company live sample against Gate 6 found
+  6/12 (50%) detectable on a supported ATS platform; the DOL/LCA
+  cross-reference match rate is 35.4% of sponsored companies, independently
+  audited in `data/dol_lca_fy2025-audit.md`. Both numbers, and how they were
+  computed, are in `RUN_LOG.md` §8.
+- **A plausibility audit and the ethics/privacy gate**, both run and
+  pasted in `RUN_LOG.md` §§6–7 — including what happens when a hard
+  constraint (the OPT window) is violated, and confirmation that nothing
+  private is staged for commit.
+- **Why the decisions were made** — every gate's design choice, each
+  tradeoff rejected, and the (not yet fixed) drift in Gate 4 — is the dated
+  record in `FRICTIONAL.md`, not just this summary.
+
 ## What this adds beyond the Reallocation Engine
 
 This project is a separate, narrower tool, not a fork or a re-skin — built
