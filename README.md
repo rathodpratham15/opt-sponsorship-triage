@@ -39,7 +39,20 @@ annotation (never a filter) built from the U.S. Department of Labor's own
 primary-source H-1B filing data, with its real, lossy match rate reported
 honestly in `data/dol_lca_fy2025-audit.md` rather than assumed.
 
-## Quickstart
+## Install
+
+```bash
+git clone https://github.com/rathodpratham15/opt-sponsorship-triage
+cd opt-sponsorship-triage
+```
+
+Gates 1-5 need only Python 3 stdlib — nothing to install. The opt-in Gate 6
+network calls need `requests` (already a scraper dependency); if it isn't
+already present on your machine: `pip install requests`. The web UI
+(optional) needs Node.js + npm — see `web/README.md` for its own install
+step.
+
+## Usage
 
 ```bash
 python3 engine/opt_sponsorship_triage.py \
@@ -107,6 +120,16 @@ for the full, verbatim text that every generated report includes.
   DOL LCA FY2025 cross-reference is a real step toward this, but it's one
   fiscal year with a lossy employer-name match, not a clean multi-year
   recency signal — see `data/dol_lca_fy2025-audit.md`.
+
+## AI use
+
+Built with Claude Code (Anthropic), which wrote the engine code, the web
+UI, the tests, and this repo's documentation under the author's direction
+and review — see `FRICTIONAL.md` for the dated, specific account of what
+was found, fixed, and left open along the way, and `CLAUDE.md` for the
+standing instructions it was given. Every number this project reports
+traces to a real file, script output, or live API response — see
+`VERIFIED_VS_INFERRED.md` — not to a model's own claim about what it did.
 
 ## License
 

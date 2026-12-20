@@ -125,6 +125,77 @@ below on why they weren't committed same-day as written).
    this repo is confirmed to be the pitched project. No scope-change entry
    needed.
 
+## 2026-12-19 — the explainer video, repo+PR, and portfolio piece
+
+9. **Repository and PR mechanics.** Entry conditions required a working
+   GitHub repository `nikbearbrown` can open, plus real commit history and
+   a real PR, not everything squashed onto `main` directly. Created a new
+   public repo at `github.com/rathodpratham15/opt-sponsorship-triage`,
+   pushed the full local history as `main` (set as default branch), then
+   opened a real PR (`contrib/pratham-r-portfolio-piece` → `main`,
+   [#1](https://github.com/rathodpratham15/opt-sponsorship-triage/pull/1))
+   carrying `PORTFOLIO.md`. Left PR #1 open rather than merging it —
+   merging is the user's call, and the rubric itself says "the discipline,
+   not the merge, is what's graded." One harmless leftover: the remote also
+   still carries a stale `master` branch (an ancestor of `main`, from
+   before this repo existed as its own project) — not deleted, since
+   removing a remote branch wasn't asked for and it causes no real harm;
+   flagged here rather than silently left unmentioned.
+10. **The explainer video's bookend segments — checked, not assumed, which
+    build pattern to reuse.** Before drafting a `beat_sheet.json` for the
+    video's intro/outro beats, checked this machine's actual prior
+    Brutalist build (`opt-sponsorship-triage-pitch`, the Final Project
+    Pitch Film, a separate already-graded assignment) rather than assuming
+    a generic `./art ai-explainer` invocation. Real finding: that film
+    deliberately bypassed the packaged skill CLI entirely — its own
+    `FRICTIONAL.md` (2026-10-17 entry, in
+    `Assignment-4/fall-2026/pratham-r/final-project-film/`) records that
+    `ai-explainer`'s `SKILL.md` mandates a Claude-branded "hello,
+    [persona]" open and an `@NikBearBrown`-style closing credit, which
+    directly conflicts with that assignment's own "narrate as yourself, no
+    instructor persona or credit line" rule. The film was instead built
+    directly on the toolkit's free local engines (Kokoro + Manim +
+    ffmpeg) via a hand/AI-authored `beat_sheet.json` + `manim_scenes.py` +
+    `assemble.py`, with a `TimedScene`/`pad_to_duration()`/`goto_timed()`
+    helper built specifically to prevent a real under-padding timing bug
+    that recurred twice during that film's own review passes. Also found:
+    that film's own TA grade required pulling 82 missing toolkit commits
+    to get real quality gates, and running the current
+    `runtime/qc/final_frame_check.py` (GATE V) found one real BLOCKER
+    (edge-bleed) the team's manual pixel-diff check had missed — the TA's
+    explicit instruction was to use the current, gate-equipped toolkit for
+    future films. Drafted this video's `beat_sheet.json` to follow the
+    same custom pattern and reuse the existing scaffold, and to run GATE V
+    before shipping, rather than reinventing either. Not yet rendered —
+    drafting the beat content and shot list is as far as this session
+    went; the live-capture middle segment (`LIVE-CAPTURE-SEGMENT.md`, same
+    folder) still needs the user's own screen recording, and the two
+    Brutalist beats still need an actual Kokoro/Manim render pass.
+11. **Ran the required self-audit tool, fixed its one real finding.**
+    Pulled `brutalist.art`'s one missing upstream commit (confirmed against
+    `https://github.com/nikbearbrown/brutalist.art`, the real origin of this
+    machine's checkout) to check for anything video-relevant; it added a
+    `frictional` skill — a Liam-narrated walkthrough generator for a
+    Frictional audit report, built around the instructor's own channel
+    persona, so not a fit for this project's own "narrate as yourself"
+    video (same reason noted in item 10). That did prompt actually running
+    the real audit tool the rubric names,
+    `git clone https://github.com/nikbearbrown/frictional`, against this
+    repo: `./frictional audit <this repo> --out <report folder>`. One real
+    P2 finding: the README's heading-recognition heuristic didn't see an
+    "Install" or "Usage" section (only "Quickstart," which it doesn't
+    recognize by name), even though real, working commands already existed
+    under it. **Fixed**: split Quickstart into `## Install` and `## Usage`
+    headings with the same real commands, and added a `## AI use` section
+    (genuinely called for by the course's own honesty standard, not only to
+    satisfy the heuristic) pointing at this file, `CLAUDE.md`, and
+    `VERIFIED_VS_INFERRED.md`. Re-ran the audit to confirm, not assumed: the
+    second report's "Next steps" is empty, and it now lists `install`,
+    `usage`, and `AI-use` as recognized heading cues, each with a real
+    command underneath. Both audit reports are not committed here (they're
+    local, generated evidence of this check, not source) but are
+    reproducible on demand with the two commands above.
+
 ---
 
 ## Known open items (not yet resolved, tracked here so they aren't lost)
