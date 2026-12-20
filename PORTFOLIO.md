@@ -17,21 +17,21 @@ moment they're deciding where to spend a limited number of applications.
 ## What I built
 
 A six-gate pipeline (Python, stdlib-only for Gates 1-5) plus a thin React
-web UI that calls the same pipeline through two real API endpoints — the
+web UI that calls the same pipeline through two API endpoints — the
 UI never reimplements gate logic in JavaScript. Given a student's own
 program-end date, OPT dates, STEM-OPT election, and job-search keywords,
 it produces a shortlist, alphabetical (never ranked — ranking would imply
 a confidence score this system doesn't compute), with each company
 annotated by:
 
-1. Real historical H-1B approval counts and matched sponsored job titles.
-2. A real cross-reference against the U.S. Department of Labor's own
+1. Historical H-1B approval counts and matched sponsored job titles.
+2. A cross-reference against the U.S. Department of Labor's own
    FY2025 LCA filing data.
-3. Real BLS/O*NET wage and cognitive-demand data for the student's target
+3. BLS/O*NET wage and cognitive-demand data for the student's target
    occupation.
 4. How many annual registration windows remain before the student's own
    work authorization runs out.
-5. (Opt-in) A real, live check of that company's actual job board
+5. (Opt-in) A live check of that company's actual job board
    (Greenhouse, Lever, or Ashby), filtered to the student's own keywords,
    with each posting's location classified `us` / `ambiguous` / `non_us` /
    `unknown`.
@@ -41,37 +41,47 @@ Architecture, in one sentence: `engine/` is the single source of truth
 posts to those functions and renders what comes back.
 
 **Demo:** live at **https://opt-sponsorship-triage.pratham.click** — the
-same `engine/` code running server-side behind a real web UI, nothing to
-install. A 3–6 minute walkthrough with a real, uncut terminal run is at
+same `engine/` code running server-side behind a web UI, nothing to
+install. A 3–6 minute walkthrough with an uncut terminal run is at
 https://youtu.be/r8nS93mPWYY. Or `git clone` the repo and run
 `python3 engine/opt_sponsorship_triage.py --program-end 2026-12-31
 --opt-start 2027-02-01 --stem-opt-elected yes --keyword platform --keyword
-devops` — it writes a real report from real data in under a second, no
+devops` — it writes a report from real data in under a second, no
 network call needed unless `--check-liveness` is added. The pull request
 for this submission is linked at the bottom of this page.
 
-## The measurable result: a real defect, found and reported, not hidden
+## The measurable result: a defect, found and reported, not hidden
 
 Rather than claim a polish metric, here is what a deliberate attempt to
 break this project's own output actually found: **197 of this project's
 company records collide onto the same normalized name** (394 of 30,369
 rows, 1.3%) — mostly a company listed once under `... INC` and once under
 `... LLC`. Narrowing to pairs with identical, non-blank approval counts
-turned up 7 that are almost certainly the same real company counted twice,
+turned up 7 that are almost certainly the same company counted twice,
 including `PELOTON INTERACTIVE INC` and `PELOTON INTERACTIVE LLC`, both
 showing 310 approvals and an identical matched-title list — confirmed live
-in the real pipeline output, not a one-off script. That's a real,
-reproducible false-match risk a student could misread as two independent
+in the pipeline output, not a one-off script. That's a reproducible
+false-match risk a student could misread as two independent
 target companies. It is reported, not silently patched — there's no
 EIN/DUNS or other ground truth in either source dataset to decide which
 legal-suffix variant is "the real one," and I was not willing to guess at
 one. Full evidence: `RUN_LOG.md` §5.
 
-A second real number, from the same session: a 12-company live sample
-against Gate 6 found 6/12 (50%) detectable on a supported job-board
-platform — the other 6 are real, currently-sponsoring companies this
-system simply can't check yet, a coverage gap named directly rather than
-left implied.
+A second number, from the same session: a 12-company live sample against
+Gate 6 found 6/12 (50%) detectable on a supported job-board platform — the
+other 6 are currently-sponsoring companies this system simply can't check
+yet, a coverage gap named directly rather than left implied.
+
+A third, the one closest to a known-answer validation set: a 30-company
+sample (`random.seed(42)`, reproducible), labeled by a human — not by me,
+and blind to the gate's own decision — purely from each company's
+historical job titles. Result: Gate 3's role-match heuristic scored
+**precision 1.000, recall 0.789** (15 TP, 0 FP, 4 FN, 11 TN). It never
+produced a false match in this sample, but missed companies whose titles
+use engineering synonyms its literal keyword search doesn't cover — "Site
+Reliability Engineer," "Database Engineer/DBA," "NetSuite Engineer" — a
+measured limitation, not a guess. Full methodology, labels, and the data
+file: `RUN_LOG.md` §10 and `data/gate3_role_match_validation_2026-12-20.json`.
 
 ## Verified vs. inferred
 
@@ -83,24 +93,24 @@ explicit **your-input**, never defaulted. No field anywhere is a
 **model-inference** — this pipeline makes no LLM or ML calls; that's
 stated in that file as a deliberate boundary, not an omission. The join
 between the sponsorship dataset and the government LCA data, for example,
-is a real, named heuristic (string normalization, no shared ID) — labeled
-as such, with its real audited match rate (35.4%) reported rather than
+is a named heuristic (string normalization, no shared ID) — labeled
+as such, with its audited match rate (35.4%) reported rather than
 assumed.
 
 ## Failure modes (named, because that's the professional signal)
 
 - **Drift**: one gate (SOC/cognitive-pivot) is documented as mapping a
-  student's keywords to an occupation code; the real code returns a fixed
+  student's keywords to an occupation code; the code returns a fixed
   constant regardless of input. Found by reading the code against its own
   documentation, not by a user report. Not yet fixed — flagged instead of
   silently patched with an invented crosswalk.
 - **Contract-violation risk**: nothing currently *enforces* that
-  `VERIFIED_VS_INFERRED.md` stays in sync with the API's real fields if
+  `VERIFIED_VS_INFERRED.md` stays in sync with the API's fields if
   someone adds a new one later. It's a discipline today, not a test.
 - **Coverage gap read as absence**: a company Gate 6 can't find on a
-  supported platform is not proven to be not-hiring — confirmed directly
-  with a real example (HashiCorp has real, currently-open, keyword-matching
-  roles on its own careers site that this system cannot see).
+  supported platform is not proven to be not-hiring — confirmed directly:
+  HashiCorp has currently-open, keyword-matching roles on its own careers
+  site that this system cannot see.
 
 **The one limitation this project cannot verify, stated plainly:** whether
 any specific employer will sponsor *this* specific candidate. Nothing here

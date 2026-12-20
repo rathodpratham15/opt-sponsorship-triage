@@ -94,9 +94,10 @@ confidence score this project doesn't compute.
    "not detected on Greenhouse, Lever, or Ashby by a name-guessing
    heuristic," not "not currently hiring." Confirmed concretely:
    HashiCorp reports `not_found` here but has real, currently open,
-   keyword-matching roles on its own custom careers site (verified via an
-   independent web search — see `RUN_LOG.md` §4). Reading `not_found` as
-   "this company isn't hiring" is a real, likely misreading risk.
+   keyword-matching roles on its own custom careers site (checked via a
+   web search against HashiCorp's own site during this project's
+   development, not a third-party audit — see `RUN_LOG.md` §4). Reading
+   `not_found` as "this company isn't hiring" is a likely misreading risk.
 4. **Lossy-join false negative.** The DOL LCA FY2025 cross-reference joins
    on `normalize_employer_name()`, a string heuristic with no shared ID
    (EIN/DUNS) between datasets. A `null` cross-reference is not proof a
@@ -126,3 +127,15 @@ confidence score this project doesn't compute.
    suffix issue, or assuming no two rows could possibly be related — is a
    real misreading risk this project cannot resolve without a real
    corporate-ownership dataset it does not have.
+7. **Gate 3 measured recall gap (synonym blindness).** A 30-company,
+   human-labeled, known-answer sample (`random.seed(42)`, labeled blind to
+   the gate's own decision — see `RUN_LOG.md` §10) scored Gate 3's
+   role-match heuristic at precision 1.000 but recall 0.789: it never
+   produced a false match in this sample, but missed real niche-relevant
+   companies — `MODULAR INC` ("AI Tools Engineer"), `NEWSELA INC` ("Senior
+   Site Reliability Engineer"), `TIMETRADE SYSTEMS INC` ("Database
+   Engineer/DBA"), `SKIMS BODY INC` ("Sr. NetSuite Engineer") — because
+   their real titles use engineering synonyms the literal
+   software/platform/backend/infrastructure substring match doesn't cover.
+   Treat a Gate 3 "no match" as "no literal keyword hit," never as proof
+   the company has no relevant roles.

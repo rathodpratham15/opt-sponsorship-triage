@@ -1,0 +1,422 @@
+{
+  "keywords": [
+    "software",
+    "platform",
+    "backend",
+    "infrastructure"
+  ],
+  "sampling": "random.seed(42); 15 from Gate-3-matched pool (549 companies), 15 from Gate-3-not-matched pool (1003 companies), both pools restricted to rows with non-empty top_job_titles_sponsored",
+  "labeled_by": "Pratham Rathod",
+  "labeled_on": "2026-12-20",
+  "confusion_matrix": {
+    "TP": 15,
+    "FP": 0,
+    "FN": 4,
+    "TN": 11
+  },
+  "metrics": {
+    "precision": 1.0,
+    "recall": 0.7895,
+    "accuracy": 0.8667,
+    "f1": 0.8824
+  },
+  "rows": [
+    {
+      "company": "AI PROTEINS INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Investigator",
+        "Scientist I"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 1
+    },
+    {
+      "company": "DERIVATIVE PATH INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "FINANCIAL QUANTITATIVE ANALYST"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 2
+    },
+    {
+      "company": "OPSERA INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Sr. Demand Generation Marketing Manager"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 3
+    },
+    {
+      "company": "MODULAR INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "AI TOOLS ENGINEER",
+        "AI DEVELOPER ADVOCATE",
+        "AI PERFORMANCE ENGINEER "
+      ],
+      "human_label": "y",
+      "outcome": "FN",
+      "sample_index": 4
+    },
+    {
+      "company": "QUATIVA INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Director of Product"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 5
+    },
+    {
+      "company": "CARDFLIGHT INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Senior Software Engineer"
+      ],
+      "all_titles": [
+        "Engineering Manager",
+        "Senior Software Engineer"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 6
+    },
+    {
+      "company": "NEWSELA INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Senior Site Reliability Engineer"
+      ],
+      "human_label": "y",
+      "outcome": "FN",
+      "sample_index": 7
+    },
+    {
+      "company": "AKIA SYNDICATE",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Software Engineer"
+      ],
+      "all_titles": [
+        "Software Engineer"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 8
+    },
+    {
+      "company": "BRIGHTINSIGHT INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Software Systems Engineer"
+      ],
+      "all_titles": [
+        "Software Systems Engineer",
+        "VP, Mobile Engineering "
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 9
+    },
+    {
+      "company": "TIMETRADE SYSTEMS INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Database Engineer/DBA"
+      ],
+      "human_label": "y",
+      "outcome": "FN",
+      "sample_index": 10
+    },
+    {
+      "company": "PRINGLE ROBOTICS INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "RA Analyst/IP Analyst",
+        "Digital Marketing Specialist"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 11
+    },
+    {
+      "company": "AMPION PBC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Software Engineer"
+      ],
+      "all_titles": [
+        "Business Operation Analyst",
+        "Software Engineer"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 12
+    },
+    {
+      "company": "VIRTUAL INSTRUMENTS CORP",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Software Engineer"
+      ],
+      "all_titles": [
+        "Software Engineer"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 13
+    },
+    {
+      "company": "SKIMS BODY INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Assistant Designer",
+        "Director, Digital Product Analytics",
+        "Sr. NetSuite Engineer "
+      ],
+      "human_label": "y",
+      "outcome": "FN",
+      "sample_index": 14
+    },
+    {
+      "company": "NEKTAR THERAPEUTICS",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Sr Biostatistician",
+        "Principal Biostatistician"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 15
+    },
+    {
+      "company": "CHARMED AI INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Applied Scientist"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 16
+    },
+    {
+      "company": "HEARTFLOW INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "SOFTWARE ENGINEER (EHR INTEGRATION)"
+      ],
+      "all_titles": [
+        "Engineering Manager",
+        "SOFTWARE ENGINEER (EHR INTEGRATION)",
+        "Financial Systems Analyst"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 17
+    },
+    {
+      "company": "LTSE SERVICES INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Senior Software Engineer"
+      ],
+      "all_titles": [
+        "Senior Software Engineer"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 18
+    },
+    {
+      "company": "IRHYTHM TECHNOLOGIES INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Staff Software Quality Engineer",
+        "Software QA Engineer Lead"
+      ],
+      "all_titles": [
+        "Staff QMS Project Engineer ",
+        "Senior Systems Engineer",
+        "SR. TECHNICAL PROJECT MANAGER",
+        "Staff Software Quality Engineer",
+        "Software QA Engineer Lead"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 19
+    },
+    {
+      "company": "IEX GROUP INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Project Manager"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 20
+    },
+    {
+      "company": "CHEGG INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Senior Software Engineer"
+      ],
+      "all_titles": [
+        "Engineering Manager",
+        "Associate Creative Director",
+        "Staff Data Scientist",
+        "Senior Software Engineer",
+        "Senior Business Ops/Analytics Manager "
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 21
+    },
+    {
+      "company": "HOPSTACK INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Lead Software Engineer"
+      ],
+      "all_titles": [
+        "Lead Software Engineer"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 22
+    },
+    {
+      "company": "SKYTAP INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Software Development Engineer II"
+      ],
+      "all_titles": [
+        "Software Development Engineer II",
+        "Engineering Manager, Networking"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 23
+    },
+    {
+      "company": "AMOUNT INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Software Engineer",
+        "Software Engineer, Sr. Analyst"
+      ],
+      "all_titles": [
+        "Software Engineer",
+        "Software Engineer, Sr. Analyst",
+        "Senior Product Manager"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 24
+    },
+    {
+      "company": "INARI MEDICAL INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Principal Software Engineer"
+      ],
+      "all_titles": [
+        "Principal Software Engineer"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 25
+    },
+    {
+      "company": "MILIKA INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Brand Director"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 26
+    },
+    {
+      "company": "DELOITTE TOUCHE TOHMATSU SERVICES INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Software Solutions Specialist ",
+        "Sr. Manager 1, Software Solutions Specialist"
+      ],
+      "all_titles": [
+        "Software Solutions Specialist ",
+        "Sr. Manager 1, Software Solutions Specialist",
+        "Sr Manager 1, Application Architecture ",
+        "Data Risk Assessment Services (DRAS) Manager",
+        "Global Audit and Assurance Business Systems Analyst- I & A "
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 27
+    },
+    {
+      "company": "INTERLINE THERAPEUTICS INC",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Research Associate, Proteomics"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 28
+    },
+    {
+      "company": "CNT HOLDINGS I CORP",
+      "gate3_decision": "not_matched",
+      "matched_titles": [],
+      "all_titles": [
+        "Senior iOS Engineer"
+      ],
+      "human_label": "n",
+      "outcome": "TN",
+      "sample_index": 29
+    },
+    {
+      "company": "CODEAC SOLUTIONS INC",
+      "gate3_decision": "matched",
+      "matched_titles": [
+        "Software Developer",
+        "Software Developer",
+        "Software Engineer"
+      ],
+      "all_titles": [
+        "Software Developer",
+        ".Net Developer",
+        "Software Developer",
+        "Software Engineer",
+        ".Net Developer",
+        "Senior .Net Developer"
+      ],
+      "human_label": "y",
+      "outcome": "TP",
+      "sample_index": 30
+    }
+  ]
+}

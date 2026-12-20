@@ -167,13 +167,15 @@ every one of those 121 postings is a confirmed US role; 44 of them
 (32 non_us + 16 unknown, before even counting the 1 ambiguous one) are
 not that.
 
-## 4. Independent verification of a "missed case" (Gate 6 coverage gap)
+## 4. Checking a "missed case" against the company's own site (Gate 6 coverage gap)
 
 Gate 6 reports HashiCorp as `not_found` (not on Greenhouse, Lever, or
 Ashby — the three ATS platforms this project auto-detects). To check
 whether that's a real coverage gap rather than evidence HashiCorp isn't
 hiring, I ran a live web search against HashiCorp's own site, outside this
-project entirely:
+project's own data entirely — this was run during this project's own
+development, not by a separate third party, so it is a check against an
+outside source, not an independent audit:
 
 Query: `HashiCorp careers open positions software engineer
 hashicorp.com/careers`
@@ -499,6 +501,88 @@ actually apply — and if so, whether to disclose OPT/STEM-OPT status, when,
 and how. This project surfaces evidence; it has never computed a ranking
 or a recommendation, on purpose (Table 1 is always alphabetical), because
 that decision is the student's, not this engine's, to make.
+
+## 10. Known-answer validation: Gate 3 role-match precision/recall
+
+Every other number in this log traces to a script. This one traces to a
+script *and* a human judgment call this project cannot make on its own —
+exactly the kind of known-answer test the course asks for. Gate 3
+(`niche_match()` in `engine/opt_sponsorship_triage.py`) decides whether a
+company's historical job titles match a student's niche keywords by
+literal, case-insensitive substring search. To find out how good that
+heuristic actually is, I built a real, reproducible 30-company sample and
+had Pratham Rathod — not me — label the ground truth.
+
+**Sampling.** From the 1,552 companies that pass Gate 2 (sponsorship
+evidence), restricted to companies with a non-empty historical title list,
+for keywords `["software", "platform", "backend", "infrastructure"]`:
+549 pass Gate 3 (niche-matched), 1,003 don't. `random.seed(42)` picked 15
+from each pool — a fixed, reproducible draw, not a cherry-pick.
+
+**The human judgment.** For each of the 30 companies, I showed Pratham the
+company's real historical job titles (nothing else — not Gate 3's
+decision) and asked: based only on these titles, does this company
+genuinely have software/platform/backend/infrastructure engineering roles?
+He labeled all 30 independently, on 2026-12-20, without seeing which way
+Gate 3 had decided. The full sample, his labels, and the computed
+confusion matrix are in `data/gate3_role_match_validation_2026-12-20.json`.
+
+**Reproduce the sampling + scoring:**
+
+```
+$ python3 -I -c "
+import sys, csv, random
+sys.path.insert(0, 'engine')
+from opt_sponsorship_triage import apply_sponsorship_gate, niche_match, DEFAULT_CSV
+keywords = ['software', 'platform', 'backend', 'infrastructure']
+rows = list(csv.DictReader(open(DEFAULT_CSV)))
+sponsored_rows, _ = apply_sponsorship_gate(rows)
+pos = sum(1 for r in sponsored_rows if niche_match(r, keywords))
+print(f'sponsored={len(sponsored_rows)} niche_matched={pos} not_matched={len(sponsored_rows)-pos}')
+"
+sponsored=1552 niche_matched=549 not_matched=1003
+```
+
+**Result:**
+
+| Metric | Value |
+|---|---|
+| Precision | 1.000 (15/15) |
+| Recall | 0.789 (15/19) |
+| Accuracy | 0.867 (26/30) |
+| F1 | 0.882 |
+
+Confusion matrix: TP=15, FP=0, FN=4, TN=11.
+
+**What this means, plainly.** In this sample, Gate 3 never once called a
+genuinely irrelevant company a match (zero false positives) — when it says
+"matched," that was always confirmed correct by independent human
+judgment. But it missed 4 of 19 genuinely niche-relevant companies
+(recall 0.789), all for the same reason: the company's real titles use
+engineering vocabulary the literal substring match doesn't cover —
+
+- `MODULAR INC` — "AI Tools Engineer", "AI Performance Engineer"
+- `NEWSELA INC` — "Senior Site Reliability Engineer"
+- `TIMETRADE SYSTEMS INC` — "Database Engineer/DBA"
+- `SKIMS BODY INC` — "Sr. NetSuite Engineer"
+
+None of these contain the literal strings "software," "platform,"
+"backend," or "infrastructure," even though SRE, DBA, and AI-tooling work
+are genuinely in this niche. This is a real, measured limitation, not a
+hypothetical one: Gate 3 is a high-precision, lower-recall heuristic. A
+result it returns can be trusted; an absence cannot be read as "this
+company has no matching roles" — only as "no literal keyword hit,"
+consistent with how Gate 6's `not_found` is already documented (§4).
+Expanding the keyword-substring list with these real synonyms (SRE, DBA,
+etc.) would likely raise recall, but widening it risks trading away the
+precision just measured at 1.000 — a real tradeoff this project has not
+yet made, named here rather than guessed at.
+
+**n=30 is a small sample.** This result shows a real, specific, named
+pattern (synonym-based recall loss) with concrete evidence, not a
+population-level claim. A larger labeled set would narrow the confidence
+interval on these numbers; it would not change the fact that the 4 named
+companies above are real recall misses.
 
 ## What this log does not cover
 
