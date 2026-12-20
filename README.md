@@ -17,6 +17,8 @@ so explicitly when it can't trace something.
 same `engine/` code as the CLI (Gates 1–5 run on every submission; Gate 6 is a
 separate, opt-in live job-board check). No install required to try it.
 
+**Explainer video:** https://youtu.be/r8nS93mPWYY
+
 ## Verify this in one command
 
 ```bash
