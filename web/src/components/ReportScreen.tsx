@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -80,6 +80,43 @@ const GATE_LABELS: Record<string, { number: number; name: string }> = {
   'timeline-risk': { number: 5, name: 'Timeline-risk gate' },
 };
 
+const PAGE_SIZE = 25;
+
+function PaginationBar({
+  page,
+  pageCount,
+  onPageChange,
+}: {
+  page: number;
+  pageCount: number;
+  onPageChange: (next: number) => void;
+}) {
+  if (pageCount <= 1) return null;
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-[#DDE2E7] dark:border-[#26303D] text-xs">
+      <button
+        type="button"
+        onClick={() => onPageChange(page - 1)}
+        disabled={page <= 1}
+        className="px-2.5 py-1 font-medium text-[#111820] dark:text-[#E6EDF3] border border-[#C6CED6] dark:border-[#303B4A] rounded-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#F1F3F5] dark:hover:bg-[#1A222C] cursor-pointer transition-colors"
+      >
+        ‹ Prev
+      </button>
+      <span className="font-mono text-[#4A5563] dark:text-[#9AA7B5] tabular-nums">
+        Page {page} of {pageCount}
+      </span>
+      <button
+        type="button"
+        onClick={() => onPageChange(page + 1)}
+        disabled={page >= pageCount}
+        className="px-2.5 py-1 font-medium text-[#111820] dark:text-[#E6EDF3] border border-[#C6CED6] dark:border-[#303B4A] rounded-sm disabled:opacity-40 disabled:cursor-not-allowed hover:bg-[#F1F3F5] dark:hover:bg-[#1A222C] cursor-pointer transition-colors"
+      >
+        Next ›
+      </button>
+    </div>
+  );
+}
+
 export function ReportScreen({
   report,
   liveness,
@@ -93,6 +130,12 @@ export function ReportScreen({
   const [shortlistSort, setShortlistSort] = useState<ShortlistSort>('alpha');
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
   const [worksiteFilter, setWorksiteFilter] = useState<WorksiteFilter>('all');
+  const [shortlistPage, setShortlistPage] = useState(1);
+  const [livePostingsPage, setLivePostingsPage] = useState(1);
+
+  useEffect(() => {
+    setLivePostingsPage(1);
+  }, [liveness]);
 
   const toggleRowExpanded = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -135,6 +178,13 @@ export function ReportScreen({
     if (worksiteFilter === 'all') return flatPostings;
     return flatPostings.filter((p) => p.classification === worksiteFilter);
   }, [flatPostings, worksiteFilter]);
+
+  const livePostingsPageCount = Math.max(1, Math.ceil(filteredLivePostings.length / PAGE_SIZE));
+  const safeLivePostingsPage = Math.min(Math.max(1, livePostingsPage), livePostingsPageCount);
+  const pagedLivePostings = useMemo(
+    () => filteredLivePostings.slice((safeLivePostingsPage - 1) * PAGE_SIZE, safeLivePostingsPage * PAGE_SIZE),
+    [filteredLivePostings, safeLivePostingsPage]
+  );
 
   const table1 = report?.json.table1 ?? [];
 
@@ -180,6 +230,13 @@ export function ReportScreen({
 
     return sorted;
   }, [table1, searchQuery, shortlistFilter, shortlistSort, livenessByCompany]);
+
+  const shortlistPageCount = Math.max(1, Math.ceil(filteredShortlist.length / PAGE_SIZE));
+  const safeShortlistPage = Math.min(Math.max(1, shortlistPage), shortlistPageCount);
+  const pagedShortlist = useMemo(
+    () => filteredShortlist.slice((safeShortlistPage - 1) * PAGE_SIZE, safeShortlistPage * PAGE_SIZE),
+    [filteredShortlist, safeShortlistPage]
+  );
 
   const handleExportCsv = () => {
     if (!report) return;
@@ -535,7 +592,7 @@ export function ReportScreen({
             </p>
           </div>
           <span className="font-mono text-xs text-[#64707D] dark:text-[#788696] tabular-nums whitespace-nowrap">
-            Showing {filteredShortlist.length} of {table1.length} shortlisted
+            Showing {filteredShortlist.length === 0 ? 0 : (safeShortlistPage - 1) * PAGE_SIZE + 1}–{Math.min(safeShortlistPage * PAGE_SIZE, filteredShortlist.length)} of {filteredShortlist.length} ({table1.length} total) shortlisted
           </span>
         </div>
 
@@ -546,7 +603,7 @@ export function ReportScreen({
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setShortlistPage(1); }}
                 placeholder="Filter employer, industry, or title..."
                 aria-label="Filter shortlisted employers"
                 className="w-full h-8 pl-8 pr-3 text-xs bg-[#F8F9FA] dark:bg-[#0D1117] text-[#111820] dark:text-[#E6EDF3] placeholder:text-[#64707D] dark:placeholder:text-[#788696] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm focus:border-[#1B4D89] dark:focus:border-[#5B9BF0] focus:outline-none"
@@ -556,7 +613,7 @@ export function ReportScreen({
             <div className="flex flex-wrap items-center gap-1 p-0.5 bg-[#F1F3F5] dark:bg-[#0D1117] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm">
               <button
                 type="button"
-                onClick={() => setShortlistFilter('all')}
+                onClick={() => { setShortlistFilter('all'); setShortlistPage(1); }}
                 className={`px-2.5 py-1 text-xs rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   shortlistFilter === 'all'
                     ? 'bg-[#FFFFFF] dark:bg-[#1A222C] text-[#111820] dark:text-[#E6EDF3] font-semibold'
@@ -568,7 +625,7 @@ export function ReportScreen({
               {liveness && (
                 <button
                   type="button"
-                  onClick={() => setShortlistFilter('confirmed_us')}
+                  onClick={() => { setShortlistFilter('confirmed_us'); setShortlistPage(1); }}
                   className={`px-2.5 py-1 text-xs rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     shortlistFilter === 'confirmed_us'
                       ? 'bg-[#FFFFFF] dark:bg-[#1A222C] text-[#111820] dark:text-[#E6EDF3] font-semibold'
@@ -580,7 +637,7 @@ export function ReportScreen({
               )}
               <button
                 type="button"
-                onClick={() => setShortlistFilter('lca_matched')}
+                onClick={() => { setShortlistFilter('lca_matched'); setShortlistPage(1); }}
                 className={`px-2.5 py-1 text-xs rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   shortlistFilter === 'lca_matched'
                     ? 'bg-[#FFFFFF] dark:bg-[#1A222C] text-[#111820] dark:text-[#E6EDF3] font-semibold'
@@ -591,7 +648,7 @@ export function ReportScreen({
               </button>
               <button
                 type="button"
-                onClick={() => setShortlistFilter('lca_unmatched')}
+                onClick={() => { setShortlistFilter('lca_unmatched'); setShortlistPage(1); }}
                 className={`px-2.5 py-1 text-xs rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   shortlistFilter === 'lca_unmatched'
                     ? 'bg-[#FFFFFF] dark:bg-[#1A222C] text-[#111820] dark:text-[#E6EDF3] font-semibold'
@@ -610,7 +667,7 @@ export function ReportScreen({
             <select
               id="shortlist-sort"
               value={shortlistSort}
-              onChange={(e) => setShortlistSort(e.target.value as ShortlistSort)}
+              onChange={(e) => { setShortlistSort(e.target.value as ShortlistSort); setShortlistPage(1); }}
               className="h-8 px-2.5 text-xs bg-[#F8F9FA] dark:bg-[#0D1117] text-[#111820] dark:text-[#E6EDF3] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm focus:border-[#1B4D89] dark:focus:border-[#5B9BF0] focus:outline-none cursor-pointer"
             >
               <option value="alpha">Alphabetical (Default — unranked)</option>
@@ -647,7 +704,7 @@ export function ReportScreen({
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#DDE2E7] dark:divide-[#26303D] text-[13px]">
-                {filteredShortlist.map((row) => (
+                {pagedShortlist.map((row) => (
                   <Table1RowView
                     key={row.company_name}
                     row={row}
@@ -660,6 +717,11 @@ export function ReportScreen({
               </tbody>
             </table>
           )}
+          <PaginationBar
+            page={safeShortlistPage}
+            pageCount={shortlistPageCount}
+            onPageChange={setShortlistPage}
+          />
         </div>
 
         <div className="bg-[#F1F3F5]/75 dark:bg-[#131920] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm px-5 py-3.5 text-xs text-[#4A5563] dark:text-[#9AA7B5] leading-relaxed flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -785,7 +847,11 @@ export function ReportScreen({
           </div>
           {liveness && (
             <span className="font-mono text-xs text-[#64707D] dark:text-[#788696] tabular-nums">
-              {filteredLivePostings.length} of {worksiteCounts.all} postings shown
+              {filteredLivePostings.length === 0
+                ? 0
+                : (safeLivePostingsPage - 1) * PAGE_SIZE + 1}
+              –{Math.min(safeLivePostingsPage * PAGE_SIZE, filteredLivePostings.length)} of{' '}
+              {filteredLivePostings.length} ({worksiteCounts.all} total) postings shown
             </span>
           )}
         </div>
@@ -839,7 +905,7 @@ export function ReportScreen({
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setWorksiteFilter(tab.id)}
+                  onClick={() => { setWorksiteFilter(tab.id); setLivePostingsPage(1); }}
                   className={`px-3 py-1.5 text-xs font-mono border rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums ${
                     worksiteFilter === tab.id
                       ? 'bg-[#1B4D89] text-white border-[#1B4D89] dark:bg-[#2563B0] dark:border-[#2563B0]'
@@ -868,7 +934,7 @@ export function ReportScreen({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#DDE2E7] dark:divide-[#26303D] text-xs">
-                    {filteredLivePostings.map((posting, idx) => (
+                    {pagedLivePostings.map((posting, idx) => (
                       <tr key={`${posting.companyName}-${idx}`} className="hover:bg-[#F8F9FA] dark:hover:bg-[#1A222C]/40 transition-colors">
                         <td className="py-3 px-4 font-semibold text-[#111820] dark:text-[#E6EDF3] align-top">
                           {posting.companyName}
@@ -909,6 +975,11 @@ export function ReportScreen({
                   </tbody>
                 </table>
               )}
+              <PaginationBar
+                page={safeLivePostingsPage}
+                pageCount={livePostingsPageCount}
+                onPageChange={setLivePostingsPage}
+              />
             </div>
           </div>
         )}
@@ -1300,7 +1371,8 @@ function Table1RowView({
                 {!gate6Enabled ? (
                   <p className="text-xs text-[#64707D] dark:text-[#788696] leading-relaxed">
                     Live job board inspection hasn't run for this report. Run Gate 6 from the
-                    section above to inspect open roles and US-worksite classifications.
+                    "Live Postings &amp; US-Worksite Classification" section further down this
+                    report to inspect open roles and US-worksite classifications.
                   </p>
                 ) : !liveResult || liveResult.niche_matches.length === 0 ? (
                   <div className="space-y-2">
