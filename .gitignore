@@ -18,6 +18,9 @@ web/.vercel/
 web/out/
 npm-debug.log*
 
+# Vercel project link (repo-root deploy)
+.vercel/
+
 # Environment / secrets
 .env
 .env.*
@@ -29,3 +32,4 @@ id_rsa
 
 # OS cruft
 .DS_Store
+.vercel

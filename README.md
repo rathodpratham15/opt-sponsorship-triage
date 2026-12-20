@@ -11,6 +11,12 @@ stale, or unsourced. This one traces every number it prints to a real file,
 a real government dataset, or a real, live API call made just now — and says
 so explicitly when it can't trace something.
 
+## Live deployment
+
+**https://opt-sponsorship-triage.vercel.app** — the real web UI, backed by the
+same `engine/` code as the CLI (Gates 1–5 run on every submission; Gate 6 is a
+separate, opt-in live job-board check). No install required to try it.
+
 ## Verify this in one command
 
 ```bash

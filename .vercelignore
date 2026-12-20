@@ -1,0 +1,12 @@
+# Not needed at runtime, and some of these should never leave this machine.
+Segment-2.mov
+VIDEO_SCRIPT.md
+logs/
+reports/generated/
+docs/
+recipes/
+web/dist/
+web/node_modules/
+engine/tests/
+engine/ats/scrapers/ashby/test_scraper.py
+engine/ats/scrapers/workday/test_scraper.py

@@ -1,0 +1,14 @@
+{
+  "builds": [
+    { "src": "web/package.json", "use": "@vercel/static-build", "config": { "distDir": "dist" } },
+    { "src": "web/api/triage.py", "use": "@vercel/python", "config": { "maxDuration": 15 } },
+    { "src": "web/api/liveness.py", "use": "@vercel/python", "config": { "maxDuration": 60 } }
+  ],
+  "routes": [
+    { "src": "/api/triage", "dest": "/web/api/triage.py" },
+    { "src": "/api/liveness", "dest": "/web/api/liveness.py" },
+    { "handle": "filesystem" },
+    { "src": "/assets/(.*)", "dest": "/web/assets/$1" },
+    { "src": "/(.*)", "dest": "/web/index.html" }
+  ]
+}
