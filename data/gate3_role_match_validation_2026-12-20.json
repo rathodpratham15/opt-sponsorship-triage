@@ -14,11 +14,19 @@
     "FN": 4,
     "TN": 11
   },
-  "metrics": {
+  "metrics_raw_sample": {
+    "note": "TP/(TP+FN) etc. computed directly on the 15+15 sample counts. Biased: the two pools are stratified at equal sample size (15/15) despite very unequal real size (549 matched vs 1003 not-matched), so this treats the smaller matched pool as if it were half the population. Kept for transparency, not as the headline number.",
     "precision": 1.0,
     "recall": 0.7895,
     "accuracy": 0.8667,
     "f1": 0.8824
+  },
+  "metrics_population_weighted": {
+    "note": "Recall/accuracy/F1 reweighted by each pool's real size (549 matched, 1003 not-matched) using the sample's observed hit rate per pool: est. TP = 549*(15/15)=549, est. FN = 1003*(4/15)=267.47. Precision is unchanged because both its terms come from the matched pool only, so stratum size doesn't bias it.",
+    "precision": 1.0,
+    "recall": 0.6724,
+    "accuracy": 0.8277,
+    "f1": 0.8041
   },
   "rows": [
     {

@@ -75,13 +75,18 @@ yet, a coverage gap named directly rather than left implied.
 A third, the one closest to a known-answer validation set: a 30-company
 sample (`random.seed(42)`, reproducible), labeled by a human — not by me,
 and blind to the gate's own decision — purely from each company's
-historical job titles. Result: Gate 3's role-match heuristic scored
-**precision 1.000, recall 0.789** (15 TP, 0 FP, 4 FN, 11 TN). It never
-produced a false match in this sample, but missed companies whose titles
-use engineering synonyms its literal keyword search doesn't cover — "Site
+historical job titles. Raw sample: TP=15, FP=0, FN=4, TN=11, precision
+1.000. The 15-and-15 sample draws evenly from two very unequal real pools
+(549 matched companies, 1,003 not-matched), so pooling those raw counts
+into a recall figure (0.789) overweights the smaller pool; reweighted by
+each pool's real size, Gate 3's role-match heuristic scores **precision
+1.000, recall ≈0.672**. It never produced a false match in this sample, but
+missed roughly 1 in 3 real niche-relevant companies whose titles use
+engineering synonyms its literal keyword search doesn't cover — "Site
 Reliability Engineer," "Database Engineer/DBA," "NetSuite Engineer" — a
-measured limitation, not a guess. Full methodology, labels, and the data
-file: `RUN_LOG.md` §10 and `data/gate3_role_match_validation_2026-12-20.json`.
+measured limitation, not a guess. Full methodology, labels, both
+computations, and the data file: `RUN_LOG.md` §10 and
+`data/gate3_role_match_validation_2026-12-20.json`.
 
 ## Verified vs. inferred
 

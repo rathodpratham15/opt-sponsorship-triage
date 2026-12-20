@@ -70,12 +70,16 @@ that reproduce each number (full detail, with pasted terminal output, in
 - **A known-answer validation set for Gate 3.** 30 companies, sampled
   reproducibly (`random.seed(42)`) from the real dataset, labeled by a human
   (not by this project, and not by me) purely from their real historical job
-  titles, blind to what Gate 3 had decided. Result: **precision 1.000,
-  recall 0.789** (15 TP, 0 FP, 4 FN, 11 TN) — Gate 3 never falsely includes
-  a company in this sample, but misses real niche-relevant companies whose
-  titles use synonyms its literal keyword match doesn't cover (e.g. "Site
-  Reliability Engineer," "Database Engineer/DBA"). Full sample, labels, and
-  methodology in `RUN_LOG.md` §10 and `data/gate3_role_match_validation_2026-12-20.json`.
+  titles, blind to what Gate 3 had decided. Raw sample: TP=15, FP=0, FN=4,
+  TN=11. Precision 1.000. The sample draws 15 companies each from two very
+  unequal real pools (549 matched, 1,003 not matched), so pooling the raw
+  counts into recall (15/19 = 0.789) overweights the smaller pool;
+  reweighting by each pool's real size gives **recall ≈0.672** — Gate 3
+  never falsely includes a company in this sample, but misses roughly 1 in
+  3 real niche-relevant companies whose titles use synonyms its literal
+  keyword match doesn't cover (e.g. "Site Reliability Engineer," "Database
+  Engineer/DBA"). Full sample, labels, both computations, and methodology
+  in `RUN_LOG.md` §10 and `data/gate3_role_match_validation_2026-12-20.json`.
 - **A plausibility audit and the ethics/privacy gate**, both run and
   pasted in `RUN_LOG.md` §§6–7 — including what happens when a hard
   constraint (the OPT window) is violated, and confirmation that nothing

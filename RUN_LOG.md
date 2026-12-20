@@ -543,23 +543,40 @@ print(f'sponsored={len(sponsored_rows)} niche_matched={pos} not_matched={len(spo
 sponsored=1552 niche_matched=549 not_matched=1003
 ```
 
-**Result:**
+**Result (raw sample counts):** Confusion matrix: TP=15, FP=0, FN=4, TN=11.
 
-| Metric | Value |
-|---|---|
-| Precision | 1.000 (15/15) |
-| Recall | 0.789 (15/19) |
-| Accuracy | 0.867 (26/30) |
-| F1 | 0.882 |
+| Metric | Raw sample | Population-weighted |
+|---|---|---|
+| Precision | 1.000 (15/15) | 1.000 |
+| Recall | 0.789 (15/19) | **0.672** |
+| Accuracy | 0.867 (26/30) | 0.828 |
+| F1 | 0.882 | 0.804 |
 
-Confusion matrix: TP=15, FP=0, FN=4, TN=11.
+**Why two recall numbers.** The sample is stratified: 15 drawn from the
+549-company matched pool and 15 from the 1,003-company not-matched pool —
+equal sample sizes from very unequal real pools. Computing recall directly
+from the raw pooled counts (15/(15+4) = 0.789) silently treats both pools
+as the same size, which overweights the smaller matched pool (which
+contributed zero misses in this sample) relative to its true ~35% share of
+the 1,552-company population. Reweighting each pool's observed hit rate by
+its real size gives the unbiased estimate: ~549 matched-pool companies are
+estimated true positives (15/15 hit rate), and ~4/15 × 1,003 ≈ 267 of the
+not-matched pool are estimated false negatives (4/15 miss rate) — recall =
+549/(549+267) ≈ 0.672. Precision needs no such correction: both its
+numerator and denominator come from the matched pool alone, so pool-size
+imbalance doesn't bias it. **0.672 is the number to cite, not 0.789** — the
+raw-sample column above is kept for transparency, not as the headline.
+Both computations, with the underlying counts, are in
+`data/gate3_role_match_validation_2026-12-20.json`.
 
 **What this means, plainly.** In this sample, Gate 3 never once called a
 genuinely irrelevant company a match (zero false positives) — when it says
-"matched," that was always confirmed correct by independent human
-judgment. But it missed 4 of 19 genuinely niche-relevant companies
-(recall 0.789), all for the same reason: the company's real titles use
-engineering vocabulary the literal substring match doesn't cover —
+"matched," that was always confirmed correct by the author's own blind
+labeling (not an independent third party — see the framing note in §4).
+But by the population-weighted estimate it missed roughly 1 in 3
+genuinely niche-relevant companies (recall ≈0.672), for the same reason
+every time: the company's real titles use engineering vocabulary the
+literal substring match doesn't cover —
 
 - `MODULAR INC` — "AI Tools Engineer", "AI Performance Engineer"
 - `NEWSELA INC` — "Senior Site Reliability Engineer"

@@ -130,8 +130,10 @@ confidence score this project doesn't compute.
 7. **Gate 3 measured recall gap (synonym blindness).** A 30-company,
    human-labeled, known-answer sample (`random.seed(42)`, labeled blind to
    the gate's own decision — see `RUN_LOG.md` §10) scored Gate 3's
-   role-match heuristic at precision 1.000 but recall 0.789: it never
-   produced a false match in this sample, but missed real niche-relevant
+   role-match heuristic at precision 1.000. The raw sample recall (0.789)
+   overweights the smaller of two unequal real pools it draws from equally;
+   reweighted by real pool size, recall is ≈0.672 — it never produced a
+   false match in this sample, but missed real niche-relevant
    companies — `MODULAR INC` ("AI Tools Engineer"), `NEWSELA INC` ("Senior
    Site Reliability Engineer"), `TIMETRADE SYSTEMS INC` ("Database
    Engineer/DBA"), `SKIMS BODY INC` ("Sr. NetSuite Engineer") — because
