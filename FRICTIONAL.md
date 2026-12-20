@@ -121,9 +121,28 @@ below on why they weren't committed same-day as written).
    including unsupported boards. Show one matched, one ambiguous, and one
    missed case with evidence."* That comment names "OPT Sponsorship
    Triage" directly and is, word-for-word, the same audit prompt answered
-   earlier in this session (Databricks/GitLab/HashiCorp evidence) — so
-   this repo is confirmed to be the pitched project. No scope-change entry
-   needed.
+   earlier in this session — so this repo is confirmed to be the pitched
+   project. No scope-change entry needed.
+
+   **Correction, 2026-12-19 (later same day):** a follow-up check found
+   that the "earlier in this session" matched/ambiguous/missed answer
+   referenced just above was never actually committed to any file — only
+   the missed case (HashiCorp, `RUN_LOG.md` §4) existed in writing. Rather
+   than re-type the earlier Databricks/GitLab answer from memory, all of
+   it was re-derived live against the real pipeline: the matched and
+   ambiguous cases now in `RUN_LOG.md` §3b (Airbyte / Databricks) are
+   fresh, real `check_company_liveness()` runs, not a transcription of
+   the earlier, uncommitted one — and, checked against the real gate
+   chain, GitLab turned out not to reach Table 1 at all with this
+   session's keyword set (its own sponsorship-approval field is blank in
+   the static CSV, so Gate 2 excludes it) — which is why it isn't the
+   case used here. Also found in the same pass: this repo's own
+   `README.md` never actually named or contrasted against the
+   Reallocation Engine, and no genuine parent/subsidiary case (as
+   opposed to a legal-suffix name-variant duplicate) had been identified
+   anywhere — both fixed; see `README.md`'s new "What this adds beyond
+   the Reallocation Engine" and "Known limitations" sections, and
+   `RUN_LOG.md` §5c (the real `GITHUB INC` / `MICROSOFT CORP` case).
 
 ## 2026-12-19 — the explainer video, repo+PR, and portfolio piece
 
@@ -195,6 +214,63 @@ below on why they weren't committed same-day as written).
     command underneath. Both audit reports are not committed here (they're
     local, generated evidence of this check, not source) but are
     reproducible on demand with the two commands above.
+
+12. Built the two Brutalist bookend beats (`B01` open, `B99` close) for
+    the final submission video, in
+    `brutalist.art/youtube/opt-sponsorship-triage-final/`. Narration audio
+    was synthesized first with the toolkit's real Kokoro script
+    (`generate_audio_kokoro.py`, voice `am_adam`) and measured, not
+    guessed: B01 = 37.28s, B99 = 52.68s, written into `beat_sheet.json`'s
+    `actual_duration_s` before a single line of `manim_scenes.py` was
+    written, per the toolkit's own audio-first rule. Scene timing
+    (`goto_timed()` targets) was computed from each narration clause's
+    character offset into its beat's full text, scaled to that beat's real
+    measured duration — same method the sibling pitch film's
+    `manim_scenes.py` documents, not frame-exact but not guessed either.
+
+    B99 needed Peloton's logo per the toolkit's LOGO LAW (no company is
+    ever a text chip); no `peloton/` folder existed in `icons/logos/`, so
+    one was created from Peloton's real public mark (fetched from the
+    open-source Simple Icons project, the same kind of source the
+    toolkit's existing 193-logo pack was built from) and converted to the
+    toolkit's standard `<slug>-01.svg`/`.png` pair with `rsvg-convert`.
+
+    Ran the actual toolkit gate, `runtime/qc/final_frame_check.py`
+    (GATE V) — the one the pitch film's own TA grade said to use for
+    future films — against a muxed-audio preview of just these two beats
+    (`assemble_bookends.py`; the real middle segment doesn't exist yet, so
+    this isn't the final video, just something real for GATE V to check).
+    First run: 98 BLOCKER, 126 MAJOR. Both BLOCKER causes were real and
+    fixed: (1) B01's "where this started" corner thumbnail was anchored
+    with `buff=0.6`, inside the title-safe margin (0.711 units) — bumped to
+    0.75; (2) B99's duplicate-finding funnel (five boxes/arrows arranged
+    left-to-right) summed to ~14.0 units wide, wider than the 14.22-unit
+    frame itself, bleeding both edges — scaled to fit 11.5 units, the same
+    width precedent the pitch film's own B06 edge-bleed fix used. Second
+    run: 6 BLOCKER (B01's two-line footer bled past the bottom safe edge
+    because only the first line had been `to_edge()`'d) — fixed by
+    grouping both lines before edge-anchoring. Third run: 0 BLOCKER, 140
+    MAJOR (123 underfill, 16 empty-frame, 1 low-contrast). Also caught,
+    not by GATE V but by reading rendered frames directly per the
+    toolkit's own "verify by looking" rule: a stamp box that initially ran
+    text off the right edge of the frame, and this toolkit's bold serif
+    font rendering "REAL DATA" as "REALDATA" (no visible space) at BOLD
+    weight — both fixed and re-verified on frame.
+
+    The remaining 140 MAJOR findings were reviewed, not blindly fixed: all
+    three categories trace to this beat's deliberately sparse, text-on-
+    empty-background style (a single short caption on a large cream or
+    dark canvas), which is this project's established visual language
+    carried over from the pitch film — not a rendering defect. This is the
+    same judgment call the pitch film's own TA-reviewed GATE V run made
+    about its 13 underfill findings (style-threshold mismatch, not a
+    defect) — reported here rather than silently fixed or silently
+    ignored. Full report: `gate-reports/gate-v-report-2026-12-19.md` in
+    that folder.
+
+    Not yet done: the live-capture middle segment (needs the user's own
+    screen recording), the real assembled full video, and a GATE V pass
+    against that final assembly once it exists.
 
 ---
 

@@ -111,3 +111,18 @@ confidence score this project doesn't compute.
    on `unknown`, honestly, rather than being geocoded correctly. Treat
    `unknown` as "this engine couldn't tell," never as a third confirmed
    state equivalent to `us`/`non_us`.
+6. **Duplicate and related entities, two different ways.** The same-name,
+   different-legal-suffix case is caught: `normalize_employer_name()`
+   found 197 collision groups (394 of 30,369 rows) where a company appears
+   under two suffix variants, including `PELOTON INTERACTIVE INC` /
+   `PELOTON INTERACTIVE LLC`, both independently showing 310 approvals
+   (`RUN_LOG.md` §5) — reported, not deduplicated, since nothing in this
+   data says which variant is "the real one." The *different*-name
+   parent/subsidiary case is **not caught at all**: `GITHUB INC` and
+   `MICROSOFT CORP` both appear as independent sponsor rows despite
+   Microsoft's real 2018 acquisition of GitHub, because their names share
+   no substring for `normalize_employer_name()` to key on. Confusing
+   either case for the other — assuming every duplicate is a clerical
+   suffix issue, or assuming no two rows could possibly be related — is a
+   real misreading risk this project cannot resolve without a real
+   corporate-ownership dataset it does not have.

@@ -107,6 +107,66 @@ Response (top-level shape and the fields that matter most):
 Server was stopped immediately after (`pkill -f scripts/dev_api_server.py`)
 — not left running.
 
+## 3b. One matched case and one ambiguous case (same audit as §4's missed case)
+
+The TA comment on the prior pitch film asked for one matched, one
+ambiguous, and one missed case, each with evidence. §4 below has the
+missed case (HashiCorp). This section has the other two — both run live
+today, directly against `check_company_liveness()` (the same function
+Gate 6 calls), not reconstructed from an earlier, uncommitted session.
+
+**Matched — Airbyte Inc.** Real sponsorship history: 20 recorded H-1B
+approvals (`data/mapped_student_employment_targets_v3.csv`). Confirmed
+live:
+
+```
+$ python3 -I -c "
+import sys; sys.path.insert(0, 'engine')
+from opt_sponsorship_triage import check_company_liveness
+from ats.detect_ats import detect_ats
+from ats.scrapers.greenhouse.scraper import fetch_jobs as gh
+from ats.scrapers.lever.scraper import fetch_jobs as lv
+from ats.scrapers.ashby.scraper import fetch_jobs as ab
+r = check_company_liveness('AIRBYTE INC', ['software','platform','backend','infrastructure'],
+    detect_ats, {'greenhouse': gh, 'lever': lv, 'ashby': ab})
+print(r['detection_status'], r['ats_platform'], r['open_job_count'], r['niche_match_count'], r['confirmed_us'])
+for m in r['niche_matches']: print(m['title'], '|', m['location'], '|', m['location_class'])
+"
+found ashby 10 3 True
+Senior Backend Engineer, Agent Infrastructure | San Francisco | us
+Senior Software Engineer, Platform Fullstack | San Francisco | us
+Staff Backend Engineer, Agent Infrastructure  | San Francisco | us
+```
+
+Clean match: real approval history, a live board (Ashby), and every
+niche-keyword-matching posting confirmed in the US. No ambiguity to
+report — this is the case this project's output format is designed to
+make easy to read at a glance.
+
+**Ambiguous — Databricks Inc.** Real, strong sponsorship history: 1,640
+approvals, 8 denials. Confirmed live on Greenhouse: 745 open jobs, 121
+niche-keyword matches, but the per-posting location breakdown is mixed —
+72 `us`, 32 `non_us`, 16 `unknown`, and 1 literally `ambiguous`:
+
+```
+Software Engineering Intern (2027) | 'Bellevue, Washington; Mountain View,
+California; San Francisco, California; Vancouver, Canada' | ambiguous
+```
+
+This single posting names three US cities and one Canadian city together.
+`classify_location()` correctly refuses to call it `us` (the Vancouver
+clause is real evidence the role may not be a US worksite), but it would
+be just as wrong to call it `non_us` and discard it — a US-based version
+of this exact role may genuinely exist. This is the honest middle case
+the TA comment asked for: not a clean "yes" (Airbyte) and not a clean "no
+coverage" (HashiCorp, below) — a real posting whose own text doesn't
+resolve the question this tool exists to answer, labeled `ambiguous`
+rather than guessed either way. A student reading only `confirmed_us:
+True` and `niche_match_count: 121` for Databricks would reasonably assume
+every one of those 121 postings is a confirmed US role; 44 of them
+(32 non_us + 16 unknown, before even counting the 1 ambiguous one) are
+not that.
+
 ## 4. Independent verification of a "missed case" (Gate 6 coverage gap)
 
 Gate 6 reports HashiCorp as `not_found` (not on Greenhouse, Lever, or
@@ -209,6 +269,42 @@ project is not willing to guess at. Reported here and in `FRICTIONAL.md`
 instead. Scope: 394 of 30,369 rows (1.3%) sit in some collision group; only
 7 of those groups have the strong identical-approvals signal checked here,
 so this is a floor, not the full extent of the problem.
+
+## 5c. A real parent/subsidiary pair this project's dedup logic can't catch
+
+The TA comment on the prior pitch film specifically asked for "parent/
+subsidiary distinctions," not just name-variant duplicates. §5's Peloton
+case is a name-*variant* duplicate (same name, two legal suffixes) — a
+different problem from a true parent/subsidiary pair (two different
+legal names, a real ownership relationship). Checked whether this
+project's data contains a real example of the second kind:
+
+```
+$ python3 -I -c "
+import csv
+rows = list(csv.DictReader(open('data/mapped_student_employment_targets_v3.csv')))
+for r in rows:
+    if r['company_name'] in ('MICROSOFT CORP', 'GITHUB INC'):
+        print(r['company_name'], '| Total Approvals=', r['Total Approvals'],
+              '| Total Denials=', r['Total Denials'])
+"
+GITHUB INC | Total Approvals= 86.0 | Total Denials= 2.0
+MICROSOFT CORP | Total Approvals= 12226.0 | Total Denials= 428.0
+```
+
+Both rows are real and independently populated (GitHub: 86 approvals, its
+own executive officers and funding history; Microsoft: 12,226 approvals,
+its own). Microsoft's acquisition of GitHub (2018, publicly documented) is
+real and outside this dataset entirely. `normalize_employer_name()`
+(`engine/ingest_dol_lca.py`) cannot connect these two rows — "GITHUB INC"
+and "MICROSOFT CORP" share no substring, so the same normalization
+function that catches `PELOTON INTERACTIVE INC`/`LLC` has nothing to key
+on here. **Not fixed, and not fixable with this project's current data**:
+closing this gap would need a real corporate-ownership dataset (SEC
+filings, D&B family-tree data), which this project does not have and does
+not claim to have. Documented in `README.md`'s "Known limitations" and
+`recipes/opt-sponsorship-triage.card.md`'s failure mode 6, rather than
+left for a report reader to discover by cross-referencing two rows by hand.
 
 ## 5b. The weaker, earlier break attempt (kept for comparison)
 

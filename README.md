@@ -11,6 +11,41 @@ stale, or unsourced. This one traces every number it prints to a real file,
 a real government dataset, or a real, live API call made just now — and says
 so explicitly when it can't trace something.
 
+## What this adds beyond the Reallocation Engine
+
+This project is a separate, narrower tool, not a fork or a re-skin — built
+after reading `nikbearbrown/the-reallocation-engine`'s own `DOMAIN.md`, not
+assumed from its name. Three real differences:
+
+- **Scope.** The Reallocation Engine is a general five-signal scorer
+  (SEC Form D funding, DOL/H-1B sponsorship history, ATS liveness,
+  BLS/O*NET role quality, visa timeline) that outputs a weighted
+  Apply/Consider/Skip decision via a Bayesian composite
+  (`role-scorer.mjs`). This project drops funding and role-quality
+  entirely and is a **deterministic pass/fail gate chain** for one
+  narrower case: an OPT/STEM-OPT student's own timeline against a
+  company's sponsorship history, niche-keyword match, and live posting
+  status — no score, no weights, no "Consider" middle tier.
+- **A second, explicit government join.** Both projects use DOL/H-1B
+  sponsorship history, but this project adds a separate, real **DOL/ETA
+  LCA FY2025** cross-reference as its own annotated join (`engine/ingest_dol_lca.py`),
+  reported with its own honest, lossy match rate
+  (`data/dol_lca_fy2025-audit.md`) rather than folded silently into the
+  base sponsorship count.
+- **A real duplicate-entity bug, found and reported.** Normalizing company
+  names to catch legal-suffix variants (`PELOTON INTERACTIVE INC` /
+  `PELOTON INTERACTIVE LLC`, both 310 approvals — see `RUN_LOG.md` §5)
+  surfaced a pattern across 394 of 30,369 rows that isn't mentioned in the
+  Reallocation Engine's own known-gaps list. It's reported, not fixed —
+  see `RUN_LOG.md` and the limitation below for why, and for the
+  real gap this *doesn't* close.
+
+**What it does not add:** parent/subsidiary detection. See "Known
+limitations" below — `GITHUB INC` and `MICROSOFT CORP` both appear as
+independent sponsor rows in this project's own data despite a real,
+public 2018 acquisition, and nothing in either project's pipeline
+connects them.
+
 ## The six gates
 
 1. **Timeline-input gate** — hard stop if the student's program-end date,
@@ -86,6 +121,23 @@ sponsor *this* candidate; it says nothing about H-1B lottery odds, cap-exempt
 eligibility, or an employer's internal sponsorship policy. See
 `WHAT_THIS_REPORT_DOES_NOT_ESTABLISH` in `engine/opt_sponsorship_triage.py`
 for the full, verbatim text that every generated report includes.
+
+## Known limitations
+
+- **Name-variant duplicates are caught; parent/subsidiary relationships are
+  not.** `engine/ingest_dol_lca.py`'s `normalize_employer_name()` catches
+  the *same company, different legal-suffix string* case (Peloton Inc/LLC
+  — `RUN_LOG.md` §5), because both strings normalize to one key. It cannot
+  catch a true parent/subsidiary pair, because the two legal names share
+  no substring at all: `GITHUB INC` and `MICROSOFT CORP` both appear as
+  independent rows in `data/mapped_student_employment_targets_v3.csv`,
+  each with its own approval count, despite Microsoft's real, public 2018
+  acquisition of GitHub. Nothing in this pipeline merges them, flags them
+  as related, or even knows an ownership relationship could exist — this
+  would need a real corporate-ownership dataset (SEC filings, D&B
+  family-tree data) this project does not have, not a smarter string match.
+  Reported here rather than left to be discovered by a user cross-checking
+  two rows by hand.
 
 ## Architecture
 
