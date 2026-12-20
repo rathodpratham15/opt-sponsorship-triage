@@ -272,6 +272,20 @@ below on why they weren't committed same-day as written).
     screen recording), the real assembled full video, and a GATE V pass
     against that final assembly once it exists.
 
+13. **One command to verify everything.** The user relayed the professor's
+    explicit grading principle: the less work a grader has to do to check
+    this project, the more it's worth — so the repo should be self-
+    sufficient enough that someone can clone it, run one thing, and get a
+    real result for whatever they want to check. Added `verify.sh` at the
+    repo root: runs the real test suite, the ethics/privacy gate, one real
+    sample triage run (writes an actual report under `reports/generated/`),
+    and the web frontend's lint + build, in order, with a PASS/FAIL per
+    step and a nonzero exit on any failure. Surfaced at the very top of
+    `README.md` (before even "What this adds...") since that's the first
+    thing a grader reads, and referenced from `CLAUDE.md`'s own
+    verification-checks section as the single bundled command to run
+    before reporting a change done. Run: `./verify.sh` — all 4 steps pass.
+
 ---
 
 ## Known open items (not yet resolved, tracked here so they aren't lost)

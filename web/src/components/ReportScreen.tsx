@@ -19,6 +19,7 @@ import { GateStatusStamp, RiskTierStamp, WorksiteStamp } from './StatusStamp';
 interface ReportScreenProps {
   report: TriageReport | null;
   liveness: LivenessResult[] | null;
+  gate6Error: string | null;
   onEditInputs: () => void;
   onRunGate6Now: () => void;
   isRunningGate6: boolean;
@@ -82,6 +83,7 @@ const GATE_LABELS: Record<string, { number: number; name: string }> = {
 export function ReportScreen({
   report,
   liveness,
+  gate6Error,
   onEditInputs,
   onRunGate6Now,
   isRunningGate6,
@@ -793,10 +795,17 @@ export function ReportScreen({
             <div className="space-y-1 max-w-2xl">
               <div className="flex items-center gap-2.5">
                 <span className="text-sm font-semibold text-[#111820] dark:text-[#E6EDF3]">
-                  Gate 6 live job-board check hasn't run for this report
+                  {gate6Error
+                    ? 'Gate 6 live job-board check failed'
+                    : "Gate 6 live job-board check hasn't run for this report"}
                 </span>
-                <GateStatusStamp status="skipped" />
+                <GateStatusStamp status={gate6Error ? 'blocked' : 'skipped'} label={gate6Error ? 'Check Failed' : undefined} />
               </div>
+              {gate6Error ? (
+                <p className="text-xs text-[#9A3B3B] dark:text-[#E08080] leading-relaxed font-mono">
+                  {gate6Error}
+                </p>
+              ) : null}
               <p className="text-xs text-[#4A5563] dark:text-[#9AA7B5] leading-relaxed">
                 Gate 6 makes real, rate-limited network requests from the server
                 (<span className="font-mono">/api/liveness</span>) to each of the {table1.length} Table 1
@@ -810,7 +819,9 @@ export function ReportScreen({
               className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#1B4D89] hover:bg-[#153E6F] dark:bg-[#2563B0] dark:hover:bg-[#2E74CC] disabled:opacity-60 rounded-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRunningGate6 ? 'animate-spin' : ''}`} />
-              <span>{isRunningGate6 ? 'Checking ATS boards...' : 'Run Gate 6 Live Check Now'}</span>
+              <span>
+                {isRunningGate6 ? 'Checking ATS boards...' : gate6Error ? 'Retry Gate 6 Live Check' : 'Run Gate 6 Live Check Now'}
+              </span>
             </button>
           </div>
         ) : (

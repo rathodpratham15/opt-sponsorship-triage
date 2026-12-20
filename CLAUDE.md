@@ -128,6 +128,13 @@ All four must pass (test suite: all tests passed, 0 failed; ethics gate:
 exit 0; lint: no output; build: ends in `✓ built in …s`) before a change is
 reported as done.
 
+`./verify.sh` (repo root) runs all of the above in one shot, plus a real
+sample triage run, and prints a PASS/FAIL per step — the same bundle a
+human grader is pointed at in `README.md`. Run the individual commands
+above directly when iterating on one gate; run `./verify.sh` before
+reporting a change complete, since it's the single command someone
+grading this repo cold is expected to run.
+
 ## 8. Logging rules
 
 **`RUN_LOG.md` entries** — only commands you actually just ran, with their

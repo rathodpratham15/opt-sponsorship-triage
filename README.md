@@ -11,6 +11,22 @@ stale, or unsourced. This one traces every number it prints to a real file,
 a real government dataset, or a real, live API call made just now — and says
 so explicitly when it can't trace something.
 
+## Verify this in one command
+
+```bash
+git clone https://github.com/rathodpratham15/opt-sponsorship-triage
+cd opt-sponsorship-triage
+./verify.sh
+```
+
+No setup beyond Python 3 (stdlib-only) and, for the frontend build, Node/npm
+— `verify.sh` skips that last step cleanly if npm isn't present. It runs, in
+order: the real test suite, the ethics/privacy gate, one real sample triage
+run (writes a real report under `reports/generated/` — open the newest file
+there to read it), and the web frontend's typecheck + build. Prints a
+PASS/FAIL per step and exits nonzero on any failure — nothing to interpret,
+nothing else to install first.
+
 ## What this adds beyond the Reallocation Engine
 
 This project is a separate, narrower tool, not a fork or a re-skin — built

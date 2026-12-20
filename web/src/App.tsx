@@ -36,6 +36,7 @@ export default function App() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRunningGate6, setIsRunningGate6] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [gate6Error, setGate6Error] = useState<string | null>(null);
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
@@ -77,11 +78,12 @@ export default function App() {
       return;
     }
     setIsRunningGate6(true);
+    setGate6Error(null);
     try {
       const results = await runLivenessCheck(companyNames, keywords);
       setLiveness(results);
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Gate 6 liveness check failed.');
+      setGate6Error(err instanceof Error ? err.message : 'Gate 6 liveness check failed.');
     } finally {
       setIsRunningGate6(false);
     }
@@ -91,6 +93,7 @@ export default function App() {
     setTriageInput(submittedInput);
     setIsSubmitting(true);
     setSubmitError(null);
+    setGate6Error(null);
     setLiveness(null);
     try {
       const json = await submitTriage(submittedInput);
@@ -139,6 +142,7 @@ export default function App() {
           <ReportScreen
             report={report}
             liveness={liveness}
+            gate6Error={gate6Error}
             onEditInputs={() => handleNavigate('form')}
             onRunGate6Now={handleRunGate6Now}
             isRunningGate6={isRunningGate6}
