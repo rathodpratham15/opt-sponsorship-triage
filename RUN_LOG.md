@@ -631,7 +631,7 @@ state than what's being submitted.
 
 ```
 $ git rev-parse HEAD
-d3abfd10a6d070352085b639e57e53e3784ed9cf
+d8f6ba49cf5a5dcf5adfeac835024e7f41bfc234
 
 $ python3 -I engine/tests/test_opt_sponsorship_triage.py
 test_opt_sponsorship_triage.py
@@ -681,11 +681,21 @@ PASS — every checked claim (Gate 2/3 pool sizes, Gate 3 validation metrics, DO
 GATE RESULT: PASS (secret scan clean, claims verified; PII finding reported above, not a failure)
 ```
 
-This entry is itself a docs-only addition on top of `d3abfd1` (adding this
-paragraph to `RUN_LOG.md`, nothing else) — it does not change any code,
-test, or gate behavior, so the receipt above remains valid for the commit
-this submission's "Final commit hash" field names, whichever of this
-branch's commits that turns out to be.
+**Correction, 2026-12-22 (later the same day).** This entry originally
+cited `d3abfd1` as the commit the receipt above was captured at. That
+commit still existed as a loose object and was still viewable by direct
+GitHub URL for a while, but it was no longer reachable from any branch:
+a separate request that same day (removing AI co-author trailers from
+every commit, per the user's own instruction) rewrote this project's
+entire commit history, which changed `d3abfd1`'s hash even though its
+tree content didn't change (verified: identical tree hash before and
+after). The citation above was silently stale until this correction —
+logged here rather than quietly edited, per this project's own rule that
+a recipe/evidence mismatch is a defect to record, not just fix. The
+commands were re-run fresh, for real, at the actual final commit
+(`d8f6ba4`, the PR #2 merge commit) rather than assumed unchanged; output
+is identical because the content never changed, only the hash did. This
+entry is itself a docs-only addition on top of that commit.
 
 ## What this log does not cover
 
