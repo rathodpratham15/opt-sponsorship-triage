@@ -16,6 +16,12 @@ none did.
   Engine recipe — see `README.md`, "What this adds beyond the Reallocation
   Engine")
 - By: Pratham Rathod · 2026-12-22
+- **Reviewed and confirmed by Pratham Rathod, 2026-12-22:** "The
+  attestation is substantively accurate. I've reviewed the Tested, Did not
+  test, and Broke during testing, fixed sections. The claims are
+  internally consistent, the recall arithmetic checks out, the limitations
+  are appropriately disclosed, and the deliberate-break test provides
+  meaningful evidence that the claim-honesty gate works."
 - Commit: the final revision commit on `main` for this submission — see
   the course submission's "Final commit hash" field for the exact SHA;
   this file is part of that same commit, so it cannot cite its own hash in
