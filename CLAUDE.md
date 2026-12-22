@@ -26,8 +26,10 @@ field the API emits, labeled `record / script-output / external-source /
 model-inference / local-evidence / your-input / missing`), and the
 `WHAT_THIS_REPORT_DOES_NOT_ESTABLISH` constant in
 `engine/opt_sponsorship_triage.py` (the exact text every generated report
-includes). Do not restate a claim these files already make more precisely
-— link to them instead.
+includes), and `ATTESTATION.md` (the signed, dated, project-level human
+attestation — what was actually tested, what wasn't, what broke and got
+fixed). Do not restate a claim these files already make more precisely —
+link to them instead.
 
 ## 3. Phase gates (each with a real failure path)
 
@@ -43,11 +45,16 @@ includes). Do not restate a claim these files already make more precisely
    Failure path: Table 1 can be legitimately empty for a real run; the
    report says so explicitly rather than silently substituting broader
    keywords.
-4. **SOC/cognitive-pivot** — **currently fails its own stated purpose**:
-   `SOC_CODES` is a hardcoded constant (`engine/opt_sponsorship_triage.py`),
-   not selected from the run's own keywords. Treat this as an open defect,
-   not a working gate, until it's fixed — see `FRICTIONAL.md` item 5. Do
-   not describe this gate in new copy as "mapping keywords to a SOC code."
+4. **SOC/cognitive-pivot** — real keyword match (`match_soc_codes()`) against
+   `data/soc_occupation_compact.csv`'s own `title`/`alternate_titles_sample`
+   text, same literal-substring technique as Gate 3 (fixed 2026-12-22,
+   `FRICTIONAL.md` item 5 — previously a hardcoded `SOC_CODES` pair that
+   ignored `--keyword` entirely). Failure path: a keyword set matching no
+   real O*NET title reports zero codes plainly (`matched_count: 0`), never
+   a silent fallback to a default code. Known limitation, same class as
+   Gate 3: a literal substring can hit an unrelated title (e.g.
+   "infrastructure" also matches "Energy Infrastructure Engineer") — named
+   in the card, not hidden.
 5. **Timeline-risk** — pure date arithmetic over the student's own three
    inputs (`opt_stem_timeline.py`). Failure path: tiers to
    `cap-subject-mismatch` rather than silently reporting `safe`.
@@ -56,17 +63,22 @@ includes). Do not restate a claim these files already make more precisely
    `not_found` means "not on one of the 3 supported ATS platforms by this
    project's own name-guessing heuristic," never "not hiring" — see the
    HashiCorp case in `FRICTIONAL.md`/`RUN_LOG.md`.
-7. **Ethics/privacy gate** (`ethics_privacy_gate.py`, project-level, not
-   part of the engine's own six) — fails (exit 1) if a secret-shaped
-   string is found in any git-tracked file. Run it before every commit
-   that touches `data/`, `.env*`, or anything credential-shaped.
+7. **Ethics/privacy/claim-honesty gate** (`ethics_privacy_gate.py`,
+   project-level, not part of the engine's own six) — fails (exit 1) if a
+   secret-shaped string is found in any git-tracked file, **or** if an
+   independent recomputation of a published number (Gate 2/3 pool sizes,
+   the Gate 3 validation metrics, the DOL/LCA match rate, the test-suite
+   pass count) disagrees with what a document states (added 2026-12-22;
+   privacy-only before that — see `FRICTIONAL.md`). Run it before every
+   commit that touches `data/`, `.env*`, anything credential-shaped, or any
+   numeric claim in a document.
 
 ## 4. Primary stored tools
 
 - `engine/opt_sponsorship_triage.py` — the CLI and the six-gate pipeline;
   the single source of truth both the CLI and the web API call.
 - `engine/tests/test_opt_sponsorship_triage.py` — the black-box test
-  harness (12 tests as of this writing).
+  harness (14 tests as of this writing).
 - `ethics_privacy_gate.py` — the project-level ethics/privacy check.
 - `web/scripts/dev_api_server.py` — local dev servers for
   `/api/triage` (port 8787) and `/api/liveness` (port 8788).
@@ -169,9 +181,14 @@ Stop and ask the human rather than proceed, when:
   affected component at zero credit).
 - The action requires granting access you don't have (adding a GitHub
   collaborator, pushing to a remote, recording a video).
-- A gate's documented behavior and its actual code disagree (like Gate 4)
-  — flag it in `FRICTIONAL.md`, do not silently "fix" it by inventing a
-  crosswalk or wage figure that doesn't exist in this repo's own data.
+- A gate's documented behavior and its actual code disagree — flag it in
+  `FRICTIONAL.md`, do not silently "fix" it by inventing a crosswalk or
+  wage figure that doesn't exist in this repo's own data. Gate 4 was this
+  exact case (a hardcoded SOC pair ignoring `--keyword`, flagged in
+  external review 2026-12-22) — the real fix reused literal keyword
+  matching against data already in the repo (`data/soc_occupation_compact.csv`'s
+  own `title`/`alternate_titles_sample` text), the same technique Gate 3
+  already uses, not an invented crosswalk. See `FRICTIONAL.md` item 5.
 - You find real personal data (not synthetic, not aggregate) that isn't
   already disclosed in `data/SOURCES.md` — report it, do not silently
   delete or commit over it.

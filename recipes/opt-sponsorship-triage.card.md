@@ -55,7 +55,8 @@ python3 engine/opt_sponsorship_triage.py \
 # Run the black-box test suite (no mocks of the engine itself):
 python3 engine/tests/test_opt_sponsorship_triage.py
 
-# Run the ethics/privacy gate before any commit touching data/ or secrets:
+# Run the ethics/privacy/claim-honesty gate before any commit touching
+# data/, secrets, or a numeric claim in a document:
 python3 ethics_privacy_gate.py
 
 # Run the web UI locally (two terminals, both from inside web/):

@@ -164,6 +164,51 @@ def test_gate3_case_insensitive_and_unmatched_keyword_is_honest():
         assert data["sponsor_match_count"] == 1, "case-insensitive match on DEVOPS should still find it"
 
 
+def test_gate4_soc_codes_respond_to_this_runs_keywords():
+    """Gate 4 used to report a hardcoded SOC_CODES pair regardless of
+    --keyword input (flagged in external review 2026-12-22; see
+    FRICTIONAL.md item 5). This locks in the real fix: two different
+    keyword sets against the real SOC CSV must produce different SOC
+    codes, not the same fixed pair every time."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        csv_path = write_fixture_csv(tmp_path, [base_row()])
+
+        out_dir_a = tmp_path / "out_a"
+        result_a = run_cli(csv_path, out_dir_a, [*TIMELINE_ARGS, "--keyword", "software", "--keyword", "platform"])
+        assert result_a.returncode == 0, result_a.stdout + result_a.stderr
+        data_a, _ = read_outputs(out_dir_a, RUN_ID)
+        soc_gate_a = next(g for g in data_a["gates"] if g["gate_name"] == "soc-cognitive-pivot")
+
+        out_dir_b = tmp_path / "out_b"
+        result_b = run_cli(csv_path, out_dir_b, [*TIMELINE_ARGS, "--keyword", "nurse", "--keyword", "clinical"])
+        assert result_b.returncode == 0, result_b.stdout + result_b.stderr
+        data_b, _ = read_outputs(out_dir_b, RUN_ID)
+        soc_gate_b = next(g for g in data_b["gates"] if g["gate_name"] == "soc-cognitive-pivot")
+
+        assert soc_gate_a["codes"] != soc_gate_b["codes"], (
+            "Gate 4 must respond to this run's own keywords, not report a fixed code pair "
+            f"regardless of input — got {soc_gate_a['codes']} for both"
+        )
+        assert "15-1252.00" in soc_gate_a["codes"], "'software' should real-match Software Developers (15-1252.00)"
+        assert soc_gate_a["matched_count"] == len(soc_gate_a["codes"])
+
+
+def test_gate4_honest_when_no_soc_title_matches():
+    """A keyword set that matches no real O*NET/BLS title must report zero
+    SOC codes plainly, not fall back to a default or invented code."""
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp_path = Path(tmp)
+        csv_path = write_fixture_csv(tmp_path, [base_row()])
+        out_dir = tmp_path / "out"
+        result = run_cli(csv_path, out_dir, [*TIMELINE_ARGS, "--keyword", "zzznonexistentkeyword", "--keyword", "zzzalsofake"])
+        assert result.returncode == 0, result.stdout + result.stderr
+        data, md = read_outputs(out_dir, RUN_ID)
+        soc_gate = next(g for g in data["gates"] if g["gate_name"] == "soc-cognitive-pivot")
+        assert soc_gate["codes"] == [] and soc_gate["matched_count"] == 0
+        assert "No O*NET/BLS occupation title" in md, "report must say plainly why zero codes were found"
+
+
 def test_funding_stage_implausibility_flag_fires():
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = Path(tmp)
@@ -329,6 +374,8 @@ def main():
     testCase("Gate 1 hard-stops on fewer than 2 keywords", test_gate1_hard_stops_on_fewer_than_two_keywords)
     testCase("Gate 2 excludes zero/blank-approval rows", test_gate2_excludes_zero_approval_rows)
     testCase("Gate 3 is case-insensitive; an unmatched keyword is reported honestly", test_gate3_case_insensitive_and_unmatched_keyword_is_honest)
+    testCase("Gate 4 SOC codes respond to this run's own keywords (not a fixed pair)", test_gate4_soc_codes_respond_to_this_runs_keywords)
+    testCase("Gate 4 is honest when no SOC title matches", test_gate4_honest_when_no_soc_title_matches)
     testCase("Funding-stage implausibility flag fires on an Intel-shaped row", test_funding_stage_implausibility_flag_fires)
     testCase("Table 2's structural-empty explanation appears when empty", test_table2_structural_empty_explanation_present_when_empty)
     testCase("Table 1 ordering is alphabetical, never by approval count", test_ordering_is_alphabetical_never_by_approval_count)

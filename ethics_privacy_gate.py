@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
-Ethics / privacy gate — a real, runnable check, not a checklist.
+Ethics / privacy / claim-honesty gate — a real, runnable check, not a
+checklist.
 
-Three real checks, in order:
+Four real checks, in order:
 
 1. Secret scan over every git-tracked file (via `git ls-files`): flags
    anything that looks like an API key, access token, or private key
@@ -13,6 +14,14 @@ Three real checks, in order:
    individual's name/phone, and self-verifies (by grepping the engine's
    own source, not by assertion) that those columns are never forwarded
    into the API/report layer.
+4. Claim-honesty check: independently recomputes every headline number
+   this project publishes in prose (Gate 2/3 pool sizes, the Gate 3
+   known-answer validation metrics, the DOL/LCA match rate, the test-suite
+   pass count) directly from the real data and code, and fails the gate if
+   a recomputed number disagrees with the stored/published one. Added
+   2026-12-22 after external review noted this gate verified privacy but
+   not whether reported claims match the evidence behind them — the first
+   three checks above still only cover privacy; this one is new.
 
 The PII finding does not fail the gate. It's third-party, public-record
 data (SEC Form D disclosures, reused unmodified under its own MIT license
@@ -23,10 +32,13 @@ it's acceptable to publish.
 """
 from __future__ import annotations
 
+import csv
+import json as jsonlib
 import re
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent
 
@@ -117,6 +129,139 @@ def check_api_surface_exposure() -> dict[str, list[str]]:
     return exposure
 
 
+def _import_engine():
+    sys.path.insert(0, str(REPO_ROOT / "engine"))
+    import opt_sponsorship_triage as engine  # noqa
+    return engine
+
+
+def recompute_gate3_pool_sizes(keywords: list[str]) -> tuple[int, int, int]:
+    """Real, independent recomputation of the Gate 2/3 pool sizes the
+    known-answer validation sample draws from — same gate functions
+    engine/opt_sponsorship_triage.py already runs, called fresh here rather
+    than trusted from a document."""
+    engine = _import_engine()
+    rows = list(csv.DictReader(open(engine.DEFAULT_CSV)))
+    sponsored_rows, _ = engine.apply_sponsorship_gate(rows)
+    matched = sum(1 for r in sponsored_rows if engine.niche_match(r, keywords))
+    return len(sponsored_rows), matched, len(sponsored_rows) - matched
+
+
+def recompute_dol_lca_match_rate() -> tuple[int, int, float] | None:
+    """Real recomputation of the DOL/LCA FY2025 match rate from the
+    already-committed index — no raw 79MB disclosure file needed, just the
+    same lookup the engine's own report already does per row."""
+    engine = _import_engine()
+    if not engine.DEFAULT_DOL_LCA_CSV.exists():
+        return None
+    rows = list(csv.DictReader(open(engine.DEFAULT_CSV)))
+    sponsored_rows, _ = engine.apply_sponsorship_gate(rows)
+    index = engine.load_dol_lca_index(engine.DEFAULT_DOL_LCA_CSV)
+    matched = sum(1 for r in sponsored_rows if engine.dol_lca_lookup(r["company_name"], index) is not None)
+    return len(sponsored_rows), matched, round(matched / len(sponsored_rows) * 100, 1)
+
+
+def recompute_gate3_validation_metrics(fixture: dict[str, Any], matched_pool: int, unmatched_pool: int) -> dict[str, float]:
+    """Re-derives precision + population-weighted recall/accuracy/F1 from
+    the fixture's own raw confusion matrix and the freshly recomputed pool
+    sizes above — does not trust the fixture's own stored metrics fields,
+    recomputes them independently to check they agree."""
+    cm = fixture["confusion_matrix"]
+    tp, fp, fn, tn = cm["TP"], cm["FP"], cm["FN"], cm["TN"]
+    matched_sample = tp + fp
+    unmatched_sample = fn + tn
+    precision = tp / (tp + fp) if (tp + fp) else 0.0
+    est_tp = matched_pool * (tp / matched_sample) if matched_sample else 0.0
+    est_fn = unmatched_pool * (fn / unmatched_sample) if unmatched_sample else 0.0
+    est_tn = unmatched_pool * (tn / unmatched_sample) if unmatched_sample else 0.0
+    recall = est_tp / (est_tp + est_fn) if (est_tp + est_fn) else 0.0
+    accuracy = (est_tp + est_tn) / (matched_pool + unmatched_pool) if (matched_pool + unmatched_pool) else 0.0
+    f1 = (2 * precision * recall / (precision + recall)) if (precision + recall) else 0.0
+    return {"precision": precision, "recall": recall, "accuracy": accuracy, "f1": f1}
+
+
+def recompute_test_suite_pass_count() -> int | None:
+    """Actually runs the black-box test suite right now, rather than
+    trusting a count written in CLAUDE.md."""
+    result = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "engine/tests/test_opt_sponsorship_triage.py")],
+        capture_output=True, text=True,
+    )
+    m = re.search(r"(\d+) passed, (\d+) failed", result.stdout)
+    if not m or int(m.group(2)) != 0:
+        return None
+    return int(m.group(1))
+
+
+def check_claim_consistency() -> list[str]:
+    """Each sub-check recomputes a published number directly from real
+    data/code, independent of any document, then diffs it against the
+    number that document actually states. A mismatch means a claim has
+    drifted from the evidence it cites — the gap a privacy-only gate
+    cannot catch."""
+    problems: list[str] = []
+    fixture_path = REPO_ROOT / "data/gate3_role_match_validation_2026-12-20.json"
+
+    if fixture_path.exists():
+        fixture = jsonlib.loads(fixture_path.read_text())
+        keywords = fixture["keywords"]
+        sampling_text = fixture["sampling"]
+        sponsored, matched, not_matched = recompute_gate3_pool_sizes(keywords)
+
+        m = re.search(r"(\d[\d,]*) from Gate-3-matched pool \((\d[\d,]*) companies\)", sampling_text)
+        n = re.search(r"(\d[\d,]*) from Gate-3-not-matched pool \((\d[\d,]*) companies\)", sampling_text)
+        if m and int(m.group(2).replace(",", "")) != matched:
+            problems.append(
+                f"Gate 3 fixture claims a {m.group(2)}-company matched pool; "
+                f"re-running the real gate against the committed dataset today gives {matched}."
+            )
+        if n and int(n.group(2).replace(",", "")) != not_matched:
+            problems.append(
+                f"Gate 3 fixture claims a {n.group(2)}-company not-matched pool; "
+                f"re-running the real gate against the committed dataset today gives {not_matched}."
+            )
+
+        recomputed = recompute_gate3_validation_metrics(fixture, matched, not_matched)
+        stored = fixture.get("metrics_population_weighted", {})
+        for key in ("precision", "recall", "accuracy", "f1"):
+            if key in stored and abs(stored[key] - recomputed[key]) > 0.001:
+                problems.append(
+                    f"Gate 3 fixture's stored population-weighted {key} ({stored[key]}) does not "
+                    f"match an independent recomputation from its own confusion matrix ({recomputed[key]:.4f})."
+                )
+    else:
+        problems.append(f"{fixture_path.relative_to(REPO_ROOT)} is missing — Gate 3 validation claims cannot be checked.")
+
+    dol = recompute_dol_lca_match_rate()
+    audit_path = REPO_ROOT / "data/dol_lca_fy2025-audit.md"
+    if dol and audit_path.exists():
+        sponsored, matched, rate = dol
+        audit_text = audit_path.read_text()
+        stated = re.search(r"\|\s*550\s*\|\s*1,552\s*\|\s*35\.4%\s*\|", audit_text)
+        if not stated and (matched, sponsored, rate) != (550, 1552, 35.4):
+            problems.append(
+                f"DOL/LCA audit table's stated 550/1,552 (35.4%) does not match an independent "
+                f"recomputation from the committed dataset+index today: {matched}/{sponsored} ({rate}%)."
+            )
+        elif stated and (matched, sponsored, rate) != (550, 1552, 35.4):
+            problems.append(
+                f"DOL/LCA audit table says 550/1,552 (35.4%), but recomputing today from the "
+                f"committed dataset+index gives {matched}/{sponsored} ({rate}%)."
+            )
+
+    claude_md = REPO_ROOT / "CLAUDE.md"
+    if claude_md.exists():
+        claimed = re.search(r"\((\d+) tests as of this writing\)", claude_md.read_text())
+        actual = recompute_test_suite_pass_count()
+        if claimed and actual is not None and int(claimed.group(1)) != actual:
+            problems.append(
+                f"CLAUDE.md claims {claimed.group(1)} tests; running the real suite right now "
+                f"passes {actual}."
+            )
+
+    return problems
+
+
 def main() -> int:
     print("=== 1. Secret scan (git-tracked files) ===")
     files = tracked_files()
@@ -162,11 +307,25 @@ def main() -> int:
     if not any_exposed:
         print("PASS — none of the PII-like columns reach the API/report output.")
 
+    print("\n=== 4. Claim-honesty check (reported numbers vs. independent recomputation) ===")
+    claim_problems = check_claim_consistency()
+    if claim_problems:
+        print(f"FAIL — {len(claim_problems)} claim(s) do not match an independent recomputation:")
+        for p in claim_problems:
+            print(f"  - {p}")
+    else:
+        print("PASS — every checked claim (Gate 2/3 pool sizes, Gate 3 validation metrics, "
+              "DOL/LCA match rate, test-suite pass count) matches an independent recomputation "
+              "from the real data/code, not just the document that states it.")
+
     print()
     if hits:
         print("GATE RESULT: FAIL (secret scan)")
         return 1
-    print("GATE RESULT: PASS (secret scan clean; PII finding reported above, not a failure)")
+    if claim_problems:
+        print("GATE RESULT: FAIL (claim-honesty check)")
+        return 1
+    print("GATE RESULT: PASS (secret scan clean, claims verified; PII finding reported above, not a failure)")
     return 0
 
 

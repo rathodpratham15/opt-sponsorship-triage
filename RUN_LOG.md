@@ -543,7 +543,26 @@ print(f'sponsored={len(sponsored_rows)} niche_matched={pos} not_matched={len(spo
 sponsored=1552 niche_matched=549 not_matched=1003
 ```
 
-**Result (raw sample counts):** Confusion matrix: TP=15, FP=0, FN=4, TN=11.
+**Reproduce the metrics themselves (not hand-typed — this is the real
+command whose output the table below restates):**
+
+```
+$ python3 -I -c "
+import json
+d = json.load(open('data/gate3_role_match_validation_2026-12-20.json'))
+cm = d['confusion_matrix']
+print('Confusion matrix:', cm)
+print()
+print('Raw sample metrics:     ', {k: v for k, v in d['metrics_raw_sample'].items() if k != 'note'})
+print('Population-weighted:    ', {k: v for k, v in d['metrics_population_weighted'].items() if k != 'note'})
+"
+Confusion matrix: {'TP': 15, 'FP': 0, 'FN': 4, 'TN': 11}
+
+Raw sample metrics:      {'precision': 1.0, 'recall': 0.7895, 'accuracy': 0.8667, 'f1': 0.8824}
+Population-weighted:     {'precision': 1.0, 'recall': 0.6724, 'accuracy': 0.8277, 'f1': 0.8041}
+```
+
+The same numbers, formatted as a table:
 
 | Metric | Raw sample | Population-weighted |
 |---|---|---|
