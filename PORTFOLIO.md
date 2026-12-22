@@ -73,8 +73,9 @@ other 6 are currently-sponsoring companies this system simply can't check
 yet, a coverage gap named directly rather than left implied.
 
 A third, the one closest to a known-answer validation set: a 30-company
-sample (`random.seed(42)`, reproducible), labeled by a human — not by me,
-and blind to the gate's own decision — purely from each company's
+sample (`random.seed(42)`, reproducible), labeled by Pratham Rathod (this
+project's author — a named human, not the AI assistant that built the
+pipeline being graded), blind to the gate's own decision — purely from each company's
 historical job titles. Raw sample: TP=15, FP=0, FN=4, TN=11, precision
 1.000. The 15-and-15 sample draws evenly from two very unequal real pools
 (549 matched companies, 1,003 not-matched), so pooling those raw counts
@@ -104,11 +105,21 @@ assumed.
 
 ## Failure modes (named, because that's the professional signal)
 
-- **Drift**: one gate (SOC/cognitive-pivot) is documented as mapping a
-  student's keywords to an occupation code; the code returns a fixed
-  constant regardless of input. Found by reading the code against its own
-  documentation, not by a user report. Not yet fixed — flagged instead of
-  silently patched with an invented crosswalk.
+- **Drift, found and then actually fixed**: one gate (SOC/cognitive-pivot)
+  was documented as mapping a student's keywords to an occupation code,
+  but the code returned a fixed constant regardless of input — found by
+  reading the code against its own documentation, not by a user report,
+  and left open for months because a correct fix seemed to need an
+  invented keyword→SOC crosswalk. It didn't: real O*NET title data already
+  in the repo supports the same literal keyword-matching technique the
+  niche-match gate already uses, with no invention required. Fixed; see
+  `FRICTIONAL.md` item 14.
+- **A measured recall gap in the niche-match gate, not a guess**: a
+  30-company, human-labeled, known-answer sample puts this gate's
+  precision at 1.000 but recall at only ≈0.672 — it never falsely
+  includes a company, but misses roughly 1 in 3 real niche-relevant ones
+  whose titles use a synonym the literal keyword list doesn't cover. Named
+  with the four specific companies it missed, not averaged away.
 - **Contract-violation risk**: nothing currently *enforces* that
   `VERIFIED_VS_INFERRED.md` stays in sync with the API's fields if
   someone adds a new one later. It's a discipline today, not a test.

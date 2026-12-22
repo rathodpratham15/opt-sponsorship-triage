@@ -51,8 +51,6 @@ DEFAULT_DOL_LCA_CSV = REPO_ROOT / "data/dol_lca_fy2025_by_employer.csv"
 DEFAULT_LOG_DIR = REPO_ROOT / "logs"
 DEFAULT_REPORT_DIR = REPO_ROOT / "reports/generated"
 
-SOC_CODES = ["15-1252.00", "15-1299.08"]
-
 ENGINEERING_KEYWORDS = ("engineer", "architect", "developer")
 
 # ── Gate 6 constants (merged from the former niche_us_posting_check.py) ──
@@ -480,7 +478,12 @@ def build_report_json(
         {"gate_name": "timeline-input", "status": "passed"},
         {"gate_name": "sponsorship-evidence", "status": "passed", "rows_passed": gate2_pass_count},
         {"gate_name": "role-match", "status": "passed", "rows_matched": sponsor_match_count},
-        {"gate_name": "soc-cognitive-pivot", "status": "passed", "codes": SOC_CODES},
+        {
+            "gate_name": "soc-cognitive-pivot",
+            "status": "passed",
+            "codes": [r["onet_soc_code"] for r in soc_rows],
+            "matched_count": len(soc_rows),
+        },
         {"gate_name": "timeline-risk", "status": "passed", "tier": timeline_result["tier"]},
     ]
     if liveness_results is not None:
@@ -560,6 +563,15 @@ def build_report_md(
         f"- `{r['onet_soc_code']}` {r['title']}: cognitive_pivot_score {r['cognitive_pivot_score']}, "
         f"annual_median_wage ${r['annual_median_wage']}"
         for r in soc_rows
+    ) or (
+        "- No O*NET/BLS occupation title in `data/soc_occupation_compact.csv` contains any "
+        f"of this run's keywords ({', '.join(keywords)}) as a literal substring. This means "
+        "no SOC role-quality code is reported this run — not that no real occupation fits; "
+        "try broader or more common keywords (card, Gate 4)."
+    )
+    soc_codes_display = (
+        ", ".join(r["onet_soc_code"] for r in soc_rows)
+        if soc_rows else "none matched this run's keywords"
     )
 
     parts = [
@@ -582,7 +594,7 @@ def build_report_md(
         f"card Failure Mode 5). Table 2 lists {len(table2)} niche-matched "
         f"companies with no verified sponsorship history. {funding_flagged and len(funding_flagged)} "
         f"row(s) dataset-wide carry an implausible funding-stage label and should "
-        f"not be trusted at face value (see below). SOC codes {', '.join(SOC_CODES)} "
+        f"not be trusted at face value (see below). SOC codes {soc_codes_display} "
         f"and this run's timeline-risk tier (`{timeline_result['tier']}`) are "
         f"reported once here, not per company.",
         "",
@@ -619,7 +631,16 @@ def build_report_md(
             ],
         )
         if table1
-        else "_No rows matched Gate 2 (sponsorship evidence) and Gate 3 (niche keywords) together this run._",
+        else (
+            "_No rows matched Gate 2 (sponsorship evidence) and Gate 3 (niche keywords) "
+            "together this run._ **What to do next:** check Table 2 below first — if it has "
+            "rows, these keywords do real-match real companies, just none with verified "
+            "sponsorship history (a true result, not a bug: try again later, or treat these "
+            "as lower-confidence leads). If Table 2 is also empty, the keywords themselves "
+            "matched nothing in this dataset — re-run with broader or more common terms (the "
+            "match is already case-insensitive, so re-casing will not help); do not assume "
+            "the dataset has no relevant companies from an empty Table 1 alone."
+        ),
         "",
         f"**Engineering-keyword cross-check (non-filtering, opt-in view, not a filter):** "
         f"{eng_yes} of {eng_total} matched titles contain \"Engineer,\" \"Architect,\" or "
@@ -763,10 +784,35 @@ def build_report_md(
     return "\n".join(parts)
 
 
-def load_soc_rows(soc_csv: Path) -> list[dict[str, Any]]:
-    rows = list(csv.DictReader(open(soc_csv)))
-    by_code = {r["onet_soc_code"]: r for r in rows}
-    return [by_code[code] for code in SOC_CODES if code in by_code]
+def soc_titles_blob(row: dict[str, Any]) -> str:
+    return f"{row.get('title', '')} {row.get('alternate_titles_sample', '')}"
+
+
+def match_soc_codes(keywords: list[str], soc_rows_all: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Real keyword -> SOC-code matching. Was `SOC_CODES = ["15-1252.00",
+    "15-1299.08"]`, a hardcoded module constant that ignored the student's
+    own --keyword values entirely despite the gate's name and report text
+    both implying it mapped keywords to a code (FRICTIONAL.md item 5,
+    flagged in review 2026-12-22). Fixed with the same literal,
+    case-insensitive substring heuristic Gate 3 already uses and documents
+    (niche_match()) against the real O*NET/BLS `title` +
+    `alternate_titles_sample` text already in
+    data/soc_occupation_compact.csv — no invented crosswalk, because
+    inventing one would be the exact fabrication this project is held
+    against. Carries the same known limitation as Gate 3: a literal
+    substring can hit an unrelated occupation whose title happens to
+    contain the keyword (e.g. "infrastructure" also matches "Energy
+    Infrastructure Engineer") — named in the card, not hidden."""
+    keywords_lower = [kw.lower() for kw in keywords]
+    return [
+        r for r in soc_rows_all
+        if any(kw in soc_titles_blob(r).lower() for kw in keywords_lower)
+    ]
+
+
+def load_soc_rows(soc_csv: Path, keywords: list[str]) -> list[dict[str, Any]]:
+    all_rows = list(csv.DictReader(open(soc_csv)))
+    return sorted(match_soc_codes(keywords, all_rows), key=lambda r: r["onet_soc_code"])
 
 
 # ── Optional DOL/ETA LCA FY2025 cross-reference ──
@@ -864,7 +910,7 @@ def run_pipeline(
         key=lambda r: r["company_name"].lower(),
     )
 
-    soc_rows = load_soc_rows(soc_csv)
+    soc_rows = load_soc_rows(soc_csv, keywords)
 
     liveness_results: list[dict[str, Any]] | None = None
     if check_liveness:

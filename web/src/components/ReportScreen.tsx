@@ -546,35 +546,38 @@ export function ReportScreen({
             </div>
           </div>
 
-          <div className="border-t border-[#DDE2E7] dark:border-[#26303D] grid grid-cols-1 md:grid-cols-2 divide-y md:divide-y-0 md:divide-x divide-[#DDE2E7] dark:divide-[#26303D]">
-            {json.soc_codes_reported.map((soc, idx) => (
-              <div key={soc.onet_soc_code} className="p-4 sm:p-5 space-y-2.5">
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
+          {json.soc_codes_reported.length === 0 ? (
+            <div className="border-t border-[#DDE2E7] dark:border-[#26303D] p-4 sm:p-5 text-xs text-[#4A5563] dark:text-[#9AA7B5]">
+              No O*NET/BLS occupation title contains any of this run's keywords as a literal
+              substring — this means no SOC role-quality code is reported this run, not that no
+              real occupation fits. Try broader or more common keywords.
+            </div>
+          ) : (
+            <div className="border-t border-[#DDE2E7] dark:border-[#26303D] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px bg-[#DDE2E7] dark:bg-[#26303D]">
+              {json.soc_codes_reported.map((soc) => (
+                <div key={soc.onet_soc_code} className="p-4 sm:p-5 space-y-2.5 bg-white dark:bg-[#0D1117]">
                   <div className="flex items-baseline gap-2.5">
                     <span className="font-mono text-sm font-semibold text-[#1B4D89] dark:text-[#5B9BF0] tabular-nums">
                       {soc.onet_soc_code}
                     </span>
                     <h3 className="text-sm font-semibold text-[#111820] dark:text-[#E6EDF3]">{soc.title}</h3>
                   </div>
-                  <span className="font-mono text-[11px] text-[#64707D] dark:text-[#788696]">
-                    {idx === 0 ? 'Primary SOC' : 'Adjacent Pivot SOC'}
-                  </span>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-[#111820] dark:text-[#E6EDF3] bg-[#F8F9FA] dark:bg-[#0D1117] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm px-3 py-1.5">
-                  <span>
-                    <span className="text-[#64707D] dark:text-[#788696]">BLS OEWS median wage:</span>{' '}
-                    {formatUsdFromString(soc.annual_median_wage)}
-                  </span>
-                  <span aria-hidden="true" className="text-[#C6CED6] dark:text-[#303B4A]">/</span>
-                  <span>
-                    <span className="text-[#64707D] dark:text-[#788696]">Cognitive-pivot score:</span>{' '}
-                    {soc.cognitive_pivot_score}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono tabular-nums text-[#111820] dark:text-[#E6EDF3] bg-[#F8F9FA] dark:bg-[#0D1117] border border-[#DDE2E7] dark:border-[#26303D] rounded-sm px-3 py-1.5">
+                    <span>
+                      <span className="text-[#64707D] dark:text-[#788696]">BLS OEWS median wage:</span>{' '}
+                      {formatUsdFromString(soc.annual_median_wage)}
+                    </span>
+                    <span aria-hidden="true" className="text-[#C6CED6] dark:text-[#303B4A]">/</span>
+                    <span>
+                      <span className="text-[#64707D] dark:text-[#788696]">Cognitive-pivot score:</span>{' '}
+                      {soc.cognitive_pivot_score}
+                    </span>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -686,8 +689,10 @@ export function ReportScreen({
               </p>
               {table1.length === 0 && (
                 <p className="text-xs text-[#64707D] dark:text-[#788696]">
-                  Zero employers in the real dataset matched your Gate 1 keywords. Edit inputs to
-                  broaden keywords.
+                  No company passed Gate 2 (verified sponsorship) and Gate 3 (niche keyword
+                  match) together this run. Check Table 2 below first — rows there mean the
+                  keywords did match real companies, just none with sponsorship history yet. If
+                  Table 2 is also empty, re-run with broader or more common keywords.
                 </p>
               )}
             </div>
@@ -1036,7 +1041,9 @@ export function ReportScreen({
                 <td className="py-2.5 px-3 font-medium text-[#111820] dark:text-[#E6EDF3] whitespace-nowrap">{GATE_LABELS['soc-cognitive-pivot'].name}</td>
                 <td className="py-2.5 px-3"><GateStatusStamp status="passed" /></td>
                 <td className="py-2.5 px-4 text-[#4A5563] dark:text-[#9AA7B5] leading-snug">
-                  Reported O*NET SOC code(s) {(gate4?.codes ?? json.soc_codes_reported.map((s) => s.onet_soc_code)).join(', ')}.
+                  {(gate4?.codes ?? json.soc_codes_reported.map((s) => s.onet_soc_code)).length > 0
+                    ? `Reported O*NET SOC code(s) ${(gate4?.codes ?? json.soc_codes_reported.map((s) => s.onet_soc_code)).join(', ')}.`
+                    : 'No O*NET SOC code matched this keyword set as a literal substring.'}
                 </td>
               </tr>
               <tr>

@@ -286,16 +286,135 @@ below on why they weren't committed same-day as written).
     verification-checks section as the single bundled command to run
     before reporting a change done. Run: `./verify.sh` — all 4 steps pass.
 
+## 2026-12-22 — final-revision fixes from the professor's (Nicholas Brown)
+grading remarks (194/250)
+
+The course allows a final revision; the professor's remarks named seven
+concrete gaps. Each is logged here with its root cause and real fix —
+nothing below is a guess at what he meant, all of it traces to a file or
+command.
+
+14. **Gate 4's hardcoded SOC pair — fixed for real.** Item 5 above left
+    this open for months, reasoning that a correct fix "needs a real
+    keyword→SOC crosswalk... and inventing one would violate the
+    anti-fabrication rule." That reasoning was too conservative: a real,
+    non-fabricated crosswalk was available the whole time —
+    `data/soc_occupation_compact.csv`'s own `title`/`alternate_titles_sample`
+    text is real O*NET/BLS data already in the repo. **Fixed** with
+    `match_soc_codes()`, the identical literal case-insensitive substring
+    technique Gate 3 (`niche_match()`) already uses and is justified for —
+    no invented mapping, just the same honest heuristic applied to data
+    that was already there. Verified two ways: (1) two different
+    `--keyword` sets against the real SOC CSV now produce different code
+    sets (`software`/`platform` → 9 real matches including the original
+    `15-1252.00`; `nurse`/`clinical` → 68 different real matches), locked
+    in by two new regression tests
+    (`test_gate4_soc_codes_respond_to_this_runs_keywords`,
+    `test_gate4_honest_when_no_soc_title_matches`); (2) a zero-match
+    keyword set reports `matched_count: 0` plainly, in both the JSON and
+    the web UI, rather than falling back to a default. Same known
+    limitation as Gate 3, named rather than hidden: a literal substring can
+    hit an unrelated title ("infrastructure" also matches "Energy
+    Infrastructure Engineer"). Test suite: 12 → 14 tests, all passing.
+
+15. **Gate 3's known-answer recall was biased by its own sampling design —
+    fixed.** The 30-company sample draws 15 each from two very unequal real
+    pools (549 matched, 1,003 not-matched); pooling the raw sample counts
+    into recall (15/19 = 0.789) silently weighted both pools equally,
+    overstating recall. **Fixed** with population-weighted reweighting:
+    recall ≈0.672, accuracy ≈0.828, F1 ≈0.804 (precision unaffected at
+    1.000, since it draws from one pool only). Both the raw and corrected
+    numbers, and the reweighting formula, are in
+    `data/gate3_role_match_validation_2026-12-20.json` and `RUN_LOG.md`
+    §10. Also fixed in the same pass: `RUN_LOG.md` §10 said a match was
+    "confirmed correct by independent human judgment" — inaccurate, since
+    the labeler is this project's own author, not an independent third
+    party. Reworded to "the author's own blind labeling," the same
+    overclaim-fix pattern already applied elsewhere (item 9 below,
+    `RUN_LOG.md` §4).
+
+16. **A results table with numbers not actually printed by the shown
+    command.** `RUN_LOG.md` §10's metrics table was hand-typed after the
+    real confusion-matrix counts, not captured from a command whose pasted
+    output showed those exact precision/recall/accuracy/F1 numbers — a
+    real gap from this project's own "never reconstructed from memory"
+    rule (`CLAUDE.md` §8), even though the underlying arithmetic was
+    correct. **Fixed**: added the real command (loads the JSON fixture,
+    prints both the raw-sample and population-weighted metrics dicts) and
+    pasted its real, freshly-run output directly above the table, which
+    now restates that output rather than standing alone.
+
+17. **Gates 2-3 had no recovery instructions for an empty Table 1.** Gate 6
+    already tells a human what to do next when it finds nothing
+    (`--check-liveness`, or run `detect_ats.py` by hand); Gates 2-3 did
+    not — an empty Table 1 just said "no rows matched," with no guidance.
+    **Fixed** in both the Markdown report and the web UI: check Table 2
+    first (niche-matched but no verified sponsorship — a true result, not
+    a bug), and if that's also empty, re-run with broader keywords, not
+    narrower ones (the match is already case-insensitive, so re-casing
+    won't help). The web UI's old copy also mislabeled this as a "Gate 1"
+    problem; Gate 1 only validates that timeline/keyword *inputs* exist,
+    it does not do the matching — fixed to correctly name Gates 2-3.
+
+18. **The agent guide (`CLAUDE.md`) drifted from the rest of the project —
+    confirmed via `git log`, not just current-state reading.** `CLAUDE.md`
+    was committed twice total (`a49ce2e`, `958163b`) and never touched
+    again, while `engine/`, the card, `README.md`, and `RUN_LOG.md` kept
+    changing across many later commits (`273fb22`, `6850686`, `e896fc8`,
+    and this entry's own commit). Two concrete stale claims found as a
+    result: §3.4 still described Gate 4 as "currently fails its own stated
+    purpose" and told future agents not to describe it as keyword-mapping
+    — exactly backwards after item 14's fix; §4 said "12 tests as of this
+    writing" after the test count had already grown to 14. **Fixed**: both
+    corrected. Root cause, named rather than papered over: this project's
+    own workflow (`CLAUDE.md` §5) never required re-reading or updating
+    `CLAUDE.md` itself as part of "the smallest change that addresses the
+    actual request" — a change to `engine/` was never checked against
+    whether it made `CLAUDE.md`'s own prose stale. No mechanical check
+    enforces this (same shape of problem as item 2's "Contract-violation"
+    failure mode in the card) — a discipline, not yet a test.
+
+19. **The ethics/privacy gate verified privacy, not claim honesty.** True:
+    `ethics_privacy_gate.py`'s three original checks (secret scan,
+    `.gitignore` coverage, PII-column audit) are all privacy checks; none
+    of them touch whether a number this project *publishes in prose*
+    actually matches the evidence behind it. **Fixed**: added a fourth,
+    real check, `check_claim_consistency()` — independently recomputes the
+    Gate 2/3 pool sizes, the Gate 3 validation metrics (from the fixture's
+    own raw confusion matrix, not trusting its stored derived fields), the
+    DOL/LCA match rate, and the test-suite pass count claimed in
+    `CLAUDE.md`, directly from the real data and code, and fails the gate
+    (exit 1) on any mismatch. Verified it actually catches a real mismatch,
+    not just rubber-stamping pass: deliberately corrupted the fixture's
+    stored recall to the old, wrong 0.789, re-ran the gate, watched it
+    fail with the exact numbers named, then restored the fixture and
+    re-ran clean (`git diff --stat` confirmed no residual change).
+
+20. **No signed, project-level human attestation existed.** See
+    `ATTESTATION.md` (new file) — the SNICKERDOODLE attestation format
+    (Tested / Did not test / Broke during testing, no verdict sentence),
+    signed and dated by this project's author, explicitly naming the
+    claim-honesty check in item 19 as something personally run and read,
+    not merely added.
+
+21. **The merged contribution PR (`#1`) contained only the portfolio piece,
+    not a real code change.** The rubric's "Repository + PR" component
+    wants a PR representing real engineering work with a named
+    gap/limitation — `#1` was portfolio prose only. **Fixed**: this entire
+    revision (items 14-20) is being submitted as its own PR, following the
+    `contrib/<first-name-last-initial>-<component>` branch-naming
+    convention, with a description naming the gap this PR closes, and with
+    `./verify.sh` + `ethics_privacy_gate.py` run and pasted at that PR's
+    actual head commit (`RUN_LOG.md`, new dated entry), not reconstructed
+    after the fact.
+
 ---
 
 ## Known open items (not yet resolved, tracked here so they aren't lost)
 
-- Gate 4's hardcoded SOC pair (item 5).
-- The likely Deloitte duplicate-row data-quality issue (item 6).
-- Add `nikbearbrown` as a GitHub collaborator (needs the user's own GitHub
-  account — not something I can do).
-- The user's name, for the `contrib/<first-name-last-initial>-<component>`
-  branch-naming convention.
-- The 3–6 minute explainer video with an uncut live-terminal segment
-  (requires the user's own screen recording).
-- The final Canvas submission and course-repo cross-link file.
+- The likely Deloitte/Peloton duplicate-row data-quality issue (item 6) —
+  still genuinely unfixed; no real EIN/DUNS join exists in this repo's data
+  to resolve it, and inventing one would be fabrication.
+- A larger (n>30) labeled sample for Gate 3, to narrow the confidence
+  interval on the recall estimate in item 15 — the named false-negative
+  pattern would not change, only the precision of the estimate around it.
